@@ -135,15 +135,16 @@ internal object WholeFile {
 /** Who writes a file the program keeps: what decides how its writers are kept apart. */
 enum class Writers {
 	/**
-	 * The program alone, though it may be more than one the program (the one that is running, and a window run on its own): they
-	 * are kept apart by a lock file beside the file, in a folder that is the program's own.
+	 * The program alone, though more than one of it may be running (the one that is always there, and a window run
+	 * on its own): they are kept apart by a lock file beside the file, in a folder that is the program's own.
 	 */
 	Ours,
 
 	/**
 	 * Other programs too (`mimeapps.list`, which every desktop's settings write; what the portal reads), which take
-	 * no lock of the program's: so none is left in a folder that is not the program's, and only this process's own writers are
-	 * kept apart. What the program changes of such a file is still changed in the file as it is at that moment.
+	 * no lock of the program's: so none is left in a folder that is not the program's, and only this process's own
+	 * writers are kept apart. What the program changes of such a file is still changed in the file as it is at that
+	 * moment.
 	 */
 	Anyone,
 }

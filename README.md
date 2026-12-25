@@ -1,0 +1,152 @@
+# primelibs
+
+The parts that prism, llm-frontend, fabricator, xira and kotlin-engine-test each carried a copy of, kept once.
+Every folder here is a library of its own: it has its own build script, says what it stands on, and is published
+under its own name (`dev.primelibs:<library>`). They share a repository, a version catalog and a set of build
+conventions, and nothing else.
+
+[docs/migration.md](docs/migration.md) says, program by program, what each replaces with these and what changes
+for it on the way.
+
+## The libraries
+
+Listed from what stands on nothing to what stands on most. "Stands on" names only other libraries here.
+
+### The JVM and the machine
+
+| Library | What it is | Stands on |
+| --- | --- | --- |
+| `ffi` | Native libraries bound through the FFM API: a library found and opened once, its functions as Kotlin interfaces. | |
+| `concurrent` | State that is only reached with its lock held (`Guarded`), a condition to wait on (`Monitor`), a value published to readers (`Published`), work done once (`Once`), a latch that waits for work in flight to drain (`DrainLatch`), a queue of work done in order (`Strand`), and a pool of workers by lane (`Workers`). | |
+| `memory` | Allocation kept off hot paths: workspaces lent to a block and taken back (`Scratch`), many short rows kept back to back in one array (`IntRows`), an int buffer that grows (`IntBuilder`), and fields packed into the bits of a word (`BitLayout`). | |
+| `values` | What makes a type safe to hand a composable: `@Value` and `@Handle`, serializers for kotlinx's persistent collections, and (as a test fixture) `Stability`, which reads compiled classes and fails where a composable is given something compared by identity. | |
+| `stored` | A value kept in a file: read whole, changed through one store, written beside itself and renamed into place (`Stored`, `Snapshot`), with a JSON format ready made (`JsonFormat`) and files looked up by name inside one folder and never outside it (`Within`). | `concurrent`, `values` |
+| `platform` | Which operating system this is, and a program's own folders on it: config, cache, state and runtime, by XDG on Linux and by Apple's rules on macOS (`OwnFolders.of(Program("name"))`). | |
+| `parsing` | Parser combinators with ordered choice, which say where a text went wrong and what was expected there. | |
+| `cli` | Command lines declared as values: commands, options and arguments, parsed and explained. | |
+
+### The platforms
+
+| Library | What it is | Stands on |
+| --- | --- | --- |
+| `linux` | Linux system calls through FFM: file descriptors, epoll, inotify, mounts, errno by name. | `ffi`, `platform` |
+| `macos` | Objective-C and Core Foundation through FFM, methods as values; FSEvents, mounts, bundles, the Dock, global hot keys, floating panels, drags, Full Disk Access. | `ffi`, `platform` |
+| `dbus` | A D-Bus client: the wire format, a connection, calls, signals and exported objects. | `concurrent` |
+| `ebpf` | eBPF programs written in a Kotlin DSL: typed maps and kernel structures, emitted as C and checked against the running kernel's BTF. | |
+| `ebpf-loader` | Loads what `ebpf` emits and reads its ring buffers. | `ebpf`, `linux` |
+
+### Windows
+
+| Library | What it is | Stands on |
+| --- | --- | --- |
+| `window` | Compose in SDL3 windows through LWJGL: GPU-drawn (OpenGL, with a CPU fallback), native on Wayland (fractional scale, layer-shell overlays, the Wayland clipboard and drags), X11 and macOS; file, folder and save dialogs (the XDG portal on Linux, the system's own elsewhere); "draw over other applications" windows (`WindowRole.Overlay`). | `concurrent`, `ffi`, `macos`, `values` |
+| `appearance` | Whether the desktop is light or dark, followed as the user changes it: the XDG portal on Linux, AppKit on macOS. | `dbus`, `macos`, `platform` |
+| `gpu` | Whatever a program draws with OpenGL, shown in a Compose window: a context of the program's own on its own thread (`Gpu`), a drawing that is plain LWJGL calls (`GpuDrawing<Look>`), and `GpuView`, which shows the drawing's picture of a look and draws it again when the look or the size changes. | `values` |
+
+### What is drawn in a window
+
+| Library | What it is | Stands on |
+| --- | --- | --- |
+| `ui` | The component library: theme, palette and type; buttons, fields, switches, sliders, selects and combo boxes; lists, tables and reorderable rows; menus and context menus; dialogs and modals; scroll areas; split panes, navigation frames, result lists, hover cards, ANSI-coloured text; and `Changer`, the one way a part of a window changes what it shows. | `window`, `values`, `platform`, `ffi` |
+| `keys` | Chords and what they are bound to, rebinding, and how a window hears its keys (`HearingKeys`), from the moment it opens. | `platform`, `values` |
+| `settings` | A preferences window: pages, a bindings page that rebinds keys, look and scroll settings, and the preferences file every window shares. | `ui`, `keys`, `appearance`, `stored`, `platform` |
+| `text` | A text of any length as a value (a rope), its changes, and where its words and characters begin. | `values` |
+| `decoration` | What is drawn onto a text: colours, notes, hints, marks beside lines. | `text` |
+| `syntax` | Highlighting off the drawing thread; a Kotlin lexer. | `text`, `decoration` |
+| `editor` | A text editor component: wrapped, decorated, any length. | `ui`, `text`, `decoration`, `platform` |
+| `viewport` | Where something on a canvas is looked at from, as a value (`Viewport`), and `ViewportArea`: an area panned by a drag and zoomed by the wheel, which anything can be drawn in. | `ui`, `keys` |
+| `treeview` | A forest drawn on a canvas, laid out across or down, picked, selected and walked by keyboard. | `ui`, `keys`, `viewport` |
+
+`checks` and `ktlint-rules` are not libraries: the first holds what is checked of all of them together, the second
+is the lint's house rules.
+
+## Three things these exist to make hard to get wrong
+
+**A letter typed composes one field.** A composable is skipped when what it is given equals what it was given
+last. That fails silently in two ways: a parameter the compiler cannot prove is a value is compared by identity,
+and a callback that captures the state it was composed with is a new function after every change. Both are
+closed here.
+
+- Types handed to composables are values: immutable, with persistent collections. `Stability` (a test fixture of
+  `values`) reads the compiled classes and fails the build where one is not. `checks` runs it over every library;
+  a program runs it over itself and these in one line.
+- A part of a window changes what it shows through a `Changer`, which is the same object for as long as its
+  value is, and makes each change to the value as it is when the change is made. A control is handed
+  `change.set`:
+
+  ```kotlin
+  @Composable
+  fun Person(person: Person, change: Changer<Person>) {
+      Field(person.name, change.rememberPart(Person::name) { copy(name = it) }.set)
+      Switch(person.active, onChange = change.rememberPart(Person::active) { copy(active = it) }.set)
+  }
+  ```
+
+  `ui`'s `RecompositionTest` holds a form of forty fields to exactly one field composed per letter, and shows
+  the same form wired with capturing lambdas composing all forty. `composedDuring` (a test fixture of `ui`) is
+  the counter, for a program's own tests.
+
+**Keys work before anything is clicked.** Compose gives a key to whatever has the keyboard, and to nothing when
+nothing has it: a window just opened, or one whose focused button went away, heard no shortcuts until something
+was clicked. Each program had its own fix. `HearingKeys` now has the keyboard itself whenever nothing within it
+has (`Modifier.keyboardHome()`, for a window that reads its keys without `HearingKeys`), and `keys`' `HomeTest`
+presses a shortcut on a window nothing was ever focused in.
+
+**Shared state is reached only with its lock.** `Guarded(state).guarded { … }` is the only way to the state it
+holds; there is no lock to forget. These are meant in place of `synchronized`, `@Synchronized` and hand-held
+locks.
+
+## Using them from a program
+
+The libraries are built from source beside the program (a composite build). In the program's
+`settings.gradle.kts`:
+
+```kotlin
+pluginManagement {
+    // Optional: the conventions these are built with (prime.kotlin-jvm, prime.compose, prime.lwjgl, prime.ktlint).
+    includeBuild("../primelibs/build-logic")
+}
+
+dependencyResolutionManagement {
+    // The same versions of Kotlin's libraries, Compose and LWJGL as the libraries are built with.
+    versionCatalogs { create("libs") { from(files("../primelibs/gradle/libs.versions.toml")) } }
+}
+
+includeBuild("../primelibs")
+```
+
+and in a module:
+
+```kotlin
+plugins { id("prime.compose") }
+
+dependencies {
+    implementation("dev.primelibs:ui")
+    implementation("dev.primelibs:keys")
+    testImplementation(testFixtures("dev.primelibs:values"))   // Stability
+    testImplementation(testFixtures("dev.primelibs:ui"))       // composedDuring
+}
+```
+
+`./gradlew publishToMavenLocal` publishes them as `dev.primelibs:<library>:0.1.0` instead, for a build that
+cannot include another.
+
+## Building and testing
+
+```bash
+./gradlew build
+```
+
+builds everything and runs every test that needs no display. The tests that open real windows or an OpenGL
+context are run with a display, which `xvfb-run` provides where there is none:
+
+```bash
+xvfb-run -a ./gradlew build -Pwindow.display -Pgpu.display
+```
+
+`./gradlew ktlintFormat` formats; `./gradlew :checks:test` is the stability check over all the libraries. The
+eBPF tests compile the emitted C where a `clang` with the BPF target is installed (`-Pprime.clang=PATH` names
+one), and are skipped where it is not.
+
+`tools/lift.py` is what copied a module out of a program and renamed it; it is kept for the modules that are
+still to come.
