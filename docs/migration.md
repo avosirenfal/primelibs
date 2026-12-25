@@ -211,13 +211,28 @@ is opened by the format (`JsonFormat.open`), which writes it whole where it leav
 `stored` from here: a format had nowhere to say what an older version wrote, and making the file whole was
 `settings`' alone.
 
-**To do: the preferences window, and how its window hears keys.** What is left is not the libraries' under another
-name: each was made general by way of llm-frontend, and prism's has since grown what only it needs.
+**Done: the preferences window, as far as it is every program's.** A window of settings is the library's frame
+around pages; which pages those are, and what each holds, is the application's. prism's is composed so:
+
+| prism's | Is now |
+| --- | --- |
+| `explorer/settingsframe.kt` | Deleted: `settings`' `SettingsFrame`. It reads the mouse's buttons itself, so the windows no longer hand it a flow of them, and puts the keyboard back in the window by `keyboardHome`. prism passes `onEscape = null`: Escape there stops what the window is doing and never leaves it. |
+| `Slot`, `Took`, `Finding`, `Hearing`, `Rebinding` in `explorer/settings.kt` | Deleted: `keys`' `Rebinding`. Which chords the launcher's actions take is their scope's to say (`Scope.Modal(types = true)`), and a place of the sidebar a key was taken from is said among what lost it, as a `Bindable` (`NamedPlace`), by `Rebinding.taking`. |
+| The Display page's text, theme and title bar; the Input page | `settings`' `TextSection`, `ThemeRow`, `TitlebarRow` and `ScrollingSection`, on pages of prism's own beside its own sections (the file list, the clipboard, each kind of window's zoom, dates). Not `DisplayPage(look)`: prism has no zoom of a whole window, and holds these settings each by itself. |
+| `Settings`' fourteen fields that each mirrored a preference, and a line of `over` for each | `Settings(base, edited)`, as the library's is: `edited` is the preferences as the window has them, a page of them alone is `(Preferences, Changer<Preferences>)`, and one function says how one `Preferences` is written over another (`explorer/written.kt`, which `LauncherSettings` writes by too). `writtentest.kt` holds it to every field the serializer has. |
+
+**Staying prism's own, and why.**
+
+| prism's file | The library has | Why prism keeps its own |
+| --- | --- | --- |
+| `browser/bind.kt`, `explorer/bindingspage.kt` | `settings`: `BindLayer(action, bindings)`, `BindingsPage` | prism's bind a key to an action, a pin or a drive, across three sets of keys (an explorer's, a picker's, the sidebar's places'), and say which windows hear it and what it overrides there (`Keymap`, `Clash`). The library's bind the actions of one set, which is what the other programs have; making its page hold prism's would complicate it for each of them. Both are made of the same parts: `keys`' `Rebinding`, and the library's rows and chord chips. |
+| The Layout, Programs, Context menus, Indexing, Thumbnails, Aliases and actions' pages | Nothing | They set what only a file manager has. |
+| `Settings`' forms (`TerminalForm`, `AliasEdits`, `ExcludingEdits`, `ThumbnailEdits`, `Acting`) | `Settings<P>` holds preferences alone | What is typed into them is not yet a preference (a command line half written, an alias with something wrong in it), so each is held beside `edited` and written into the preferences when the window says what it would write. |
+
+**To do: how its window hears keys.**
 
 | prism's file | The library has | Why it is not moved yet |
 | --- | --- | --- |
-| `browser/bind.kt`, `explorer/bindingspage.kt` | `settings`: `BindLayer(action, bindings)`, `BindingsPage` | prism's bind a key to an action, a pin or a drive, and say which windows hear it and what it overrides there (`Keymap`, `Clash`). The library's bind an action of one set. Moving means giving the library's page what it shows beside a key as a parameter. |
-| `explorer/settings.kt`, `settingsframe.kt`, `settingsview.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages | prism's tabs and pages would be pages given to the library's frame; `settingsframe.kt` asks its root for the keyboard by hand, which the library's `keyboardHome` does. |
 | `browser/view.kt`, `host.kt` | `keys`: `HearingKeys(bindings, modal, focus, onAction)`, `heardAs`, `typedIn` | prism's view reads its keys part by part and puts the keyboard where it belongs itself (the listing, the name to save under). `HearingKeys` would replace that with one place that is told where the keyboard is. |
 
 `tools/migrate.py --split` and `--unresolved` are for this: an import of a name prism still declares is left

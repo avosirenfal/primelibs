@@ -26,6 +26,7 @@ import prime.ui.Stepper
 import prime.ui.Switch
 import prime.ui.TextPart
 import prime.ui.Typography
+import prime.ui.rememberPart
 import prime.ui.systemFontFamilies
 import prime.ui.tabular
 import prime.window.ScrollDirection
@@ -45,9 +46,9 @@ fun descriptionOf(part: TextPart): String =
 	}
 
 /**
- * How things are drawn: each part's font and size, each part said to be what [describe] says; the theme, whether
- * windows have a title bar, and how large they are drawn. What an application sets beside these is [more], its own
- * sections under them.
+ * How things are drawn: each part's font and size, each part said to be what [describe] says ([TextSection]); the
+ * theme, whether windows have a title bar, and how large they are drawn. What an application sets beside these is
+ * [more], its own sections under them.
  */
 @Composable
 fun DisplayPage(
@@ -57,54 +58,16 @@ fun DisplayPage(
 	describe: (TextPart) -> String = ::descriptionOf,
 	more: @Composable ColumnScope.() -> Unit = {},
 ) {
-	val typography = look.typography
-	val families =
-		remember { (listOf<String?>(null) + systemFontFamilies()).toPersistentList() }
-
-	fun typed(made: (Typography) -> Typography) =
-		change { it.copy(typography = made(it.typography)) }
-
 	Page(title) {
-		Section(
-			"Text",
-			description = "Font and size for each part of a window.",
-		) {
-			Card {
-				TextPart.entries.forEach { part ->
-					val points = typography.pointsOf(part)
-
-					SettingRow(part.label, description = describe(part)) {
-						Select(
-							families,
-							typography[part].family,
-							{ it ?: "Default font" },
-							// Narrower in a narrow window, so that the size beside it keeps its room.
-							Modifier
-								.weight(1f, fill = false)
-								.widthIn(min = 120.dp, max = 220.dp)
-								.testTag("font:${part.label}"),
-						) { family -> typed { it.with(part, it[part].copy(family = family)) } }
-						Stepper(
-							"${points.toString().removeSuffix(".0")} pt",
-							points > Typography.SMALLEST,
-							points < Typography.LARGEST,
-							tag = "size:${part.name}",
-						) { by -> typed { it.stepped(part, by) } }
-					}
-				}
-			}
-		}
+		TextSection(
+			look.typography,
+			change.rememberPart(Look::typography) { copy(typography = it) },
+			describe,
+		)
 		Section("Windows") {
 			Card {
 				ThemeRow(look.theme) { theme -> change { it.copy(theme = theme) } }
-				SettingRow(
-					"Titlebar",
-					description = "A bar along the top of each window, to move it by and close it from.",
-				) {
-					Switch(look.titlebar, Modifier.testTag("titlebar")) {
-						change { current -> current.copy(titlebar = it) }
-					}
-				}
+				TitlebarRow(look.titlebar) { shown -> change { it.copy(titlebar = shown) } }
 				SettingRow("Zoom", description = "How large everything in a window is drawn.") {
 					// The step nearest how large it is drawn, whatever the file says.
 					val shown = look.zoomed(0).scale
@@ -119,6 +82,61 @@ fun DisplayPage(
 			}
 		}
 		more()
+	}
+}
+
+/**
+ * The section that sets each part's font and size ([typography]), each part said to be what [describe] says: on a
+ * page of an application's own, where it is not the whole of [DisplayPage] the application wants.
+ */
+@Composable
+fun TextSection(
+	typography: Typography,
+	change: Changer<Typography>,
+	describe: (TextPart) -> String = ::descriptionOf,
+) {
+	val families =
+		remember { (listOf<String?>(null) + systemFontFamilies()).toPersistentList() }
+
+	Section(
+		"Text",
+		description = "Font and size for each part of a window.",
+	) {
+		Card {
+			TextPart.entries.forEach { part ->
+				val points = typography.pointsOf(part)
+
+				SettingRow(part.label, description = describe(part)) {
+					Select(
+						families,
+						typography[part].family,
+						{ it ?: "Default font" },
+						// Narrower in a narrow window, so that the size beside it keeps its room.
+						Modifier
+							.weight(1f, fill = false)
+							.widthIn(min = 120.dp, max = 220.dp)
+							.testTag("font:${part.label}"),
+					) { family -> change { it.with(part, it[part].copy(family = family)) } }
+					Stepper(
+						"${points.toString().removeSuffix(".0")} pt",
+						points > Typography.SMALLEST,
+						points < Typography.LARGEST,
+						tag = "size:${part.name}",
+					) { by -> change { it.stepped(part, by) } }
+				}
+			}
+		}
+	}
+}
+
+/** The row that says whether windows have a title bar ([titlebar]), wherever it is offered. */
+@Composable
+fun TitlebarRow(titlebar: Boolean, onChange: (Boolean) -> Unit) {
+	SettingRow(
+		"Titlebar",
+		description = "A bar along the top of each window, to move it by and close it from.",
+	) {
+		Switch(titlebar, Modifier.testTag("titlebar"), onChange = onChange)
 	}
 }
 
@@ -143,8 +161,8 @@ fun ThemeRow(theme: Theme, onChoose: (Theme) -> Unit) {
 }
 
 /**
- * How the wheel, and a touchpad, scroll every window: which way, as the system is set or the other way; and how far,
- * as so many times the usual three rows a notch, slid along from a quarter to three times.
+ * How the wheel, and a touchpad, scroll every window ([ScrollingSection]). What an application sets beside that is
+ * [more], its own sections under it.
  */
 @Composable
 fun InputPage(
@@ -154,50 +172,68 @@ fun InputPage(
 	more: @Composable ColumnScope.() -> Unit = {},
 ) {
 	Page(title) {
-		Section(
-			"Scrolling",
-			description =
-				"How the mouse wheel and the touchpad scroll lists and pages in every window.",
-		) {
-			Card {
-				SettingRow(
-					"Reverse scroll direction",
-					description = "Scroll the opposite way to the system's setting.",
+		ScrollingSection(
+			look.scrolling,
+			look.scrollSpeed,
+			onScrolling = { way -> change { it.copy(scrolling = way) } },
+			onSpeed = { speed -> change { it.copy(scrollSpeed = speed) } },
+		)
+		more()
+	}
+}
+
+/**
+ * The section that sets how the wheel, and a touchpad, scroll every window: which way ([scrolling]), as the system
+ * is set or the other way; and how far ([speed]), as so many times the usual three rows a notch, slid along from a
+ * quarter to three times. On a page of an application's own, where it is not the whole of [InputPage] it wants.
+ */
+@Composable
+fun ScrollingSection(
+	scrolling: ScrollDirection,
+	speed: ScrollSpeed,
+	onScrolling: (ScrollDirection) -> Unit,
+	onSpeed: (ScrollSpeed) -> Unit,
+) {
+	Section(
+		"Scrolling",
+		description =
+			"How the mouse wheel and the touchpad scroll lists and pages in every window.",
+	) {
+		Card {
+			SettingRow(
+				"Reverse scroll direction",
+				description = "Scroll the opposite way to the system's setting.",
+			) {
+				Switch(
+					scrolling == ScrollDirection.Reversed,
+					Modifier.testTag("scroll-reversed"),
 				) {
-					Switch(
-						look.scrolling == ScrollDirection.Reversed,
-						Modifier.testTag("scroll-reversed"),
-					) {
-						change { current ->
-							current.copy(
-								scrolling =
-									if (it)
-										ScrollDirection.Reversed
-									else
-										ScrollDirection.AsTheSystem,
-							)
-						}
-					}
-				}
-				SettingRow(
-					"Scroll sensitivity",
-					description =
-						"How far a notch of the wheel, or a swipe, scrolls. 100 % is three rows a notch.",
-				) {
-					Text(
-						percentOf(look.scrollSpeed),
-						style = LocalType.current.body.tabular(),
-						modifier = Modifier.testTag("scroll-speed-shown"),
+					onScrolling(
+						if (it)
+							ScrollDirection.Reversed
+						else
+							ScrollDirection.AsTheSystem,
 					)
-					Slider(
-						ScrollSpeed.ALL.toPersistentList(),
-						look.scrollSpeed,
-						tag = "scroll-speed",
-					) { change { current -> current.copy(scrollSpeed = it) } }
 				}
 			}
+			SettingRow(
+				"Scroll sensitivity",
+				description =
+					"How far a notch of the wheel, or a swipe, scrolls. 100 % is three rows a notch.",
+			) {
+				Text(
+					percentOf(speed),
+					style = LocalType.current.body.tabular(),
+					modifier = Modifier.testTag("scroll-speed-shown"),
+				)
+				Slider(
+					ScrollSpeed.ALL.toPersistentList(),
+					speed,
+					tag = "scroll-speed",
+					onChoose = onSpeed,
+				)
+			}
 		}
-		more()
 	}
 }
 
