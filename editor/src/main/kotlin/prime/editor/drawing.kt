@@ -297,9 +297,9 @@ private fun DrawScope.gutter(view: View, frame: Frame, tones: Tones, chosen: Sel
 				val number = view.number(row.line, strong = row.line == head)
 
 				painted(
-					number,
-					right - number.maxIntrinsicWidth,
-					row.top + setting.baseline - number.firstBaseline,
+					number.words,
+					right - number.wide,
+					row.top + setting.baseline - number.baseline,
 				)
 			}
 		drawRect(tones.divider, Offset(frame.gutter - 1f, 0f), Size(1f, size.height))

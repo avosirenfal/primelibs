@@ -1,5 +1,6 @@
 package prime.window
 
+import androidx.compose.ui.unit.IntRect
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -9,6 +10,8 @@ import java.lang.foreign.ValueLayout.JAVA_BYTE
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import org.jetbrains.skia.BackendRenderTarget
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
@@ -16,6 +19,8 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.DirectContext
 import org.jetbrains.skia.GLAssembledInterface
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.SurfaceColorFormat
 import org.jetbrains.skia.SurfaceOrigin
@@ -44,9 +49,11 @@ import org.lwjgl.sdl.SDLVideo.SDL_GL_SetSwapInterval
 import org.lwjgl.sdl.SDLVideo.SDL_GL_SwapWindow
 import org.lwjgl.sdl.SDLVideo.SDL_GetWindowSurface
 import org.lwjgl.sdl.SDLVideo.SDL_UpdateWindowSurface
+import org.lwjgl.sdl.SDLVideo.SDL_UpdateWindowSurfaceRects
 import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_HIDDEN
 import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_OPENGL
 import org.lwjgl.sdl.SDLVideo.nSDL_GL_GetProcAddress
+import org.lwjgl.sdl.SDL_Rect
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.system.MemoryUtil
 import org.lwjgl.system.Platform
@@ -157,6 +164,16 @@ internal sealed interface Pixels : AutoCloseable {
 	/** A frame of [width] by [height] pixels drawn by [draw] and put on the screen; false where it could not be. */
 	fun frame(width: Int, height: Int, draw: (Canvas) -> Unit): Boolean
 
+	/**
+	 * [area] of the frame last put on the screen drawn again by [draw], which is kept to it, and put on the screen at
+	 * once with the rest as it was (ahead.kt). False where that frame's pixels are not there to be drawn over (none
+	 * was kept, or the platform has made others since), and then nothing is done.
+	 */
+	fun patch(area: IntRect, draw: (Canvas) -> Unit): Boolean
+
+	/** The pixels of [area] of the frame last put on the screen, four bytes each; null where they are not kept. */
+	fun held(area: IntRect): ByteArray?
+
 	/** OpenGL and Skia for a window, made; or why they could not be. */
 	sealed interface Made {
 		data class Drawing(
@@ -180,9 +197,25 @@ internal sealed interface Pixels : AutoCloseable {
 		private val functions: GLCapabilities,
 		private val skia: DirectContext,
 		override val alpha: Boolean,
+		/** How the window is swapped onto the screen: on the display's refresh (1), or that where it can be kept (-1). */
+		private val interval: Int,
 	) : Pixels {
 		private var target: Pair<BackendRenderTarget, Surface>? = null
 		private var size = 0 to 0
+
+		/**
+		 * The frame last drawn, in a texture of this one's own: what a part of it is drawn over ([patch]), since
+		 * what is left in the window's framebuffer once it is swapped is nobody's to say. Kept only from when a part
+		 * is first asked for: a window that never asks draws straight into its framebuffer, as before.
+		 */
+		private var kept: Surface? = null
+		private var keeping = false
+
+		/** Whether [kept] holds the frame that is on the screen. */
+		private var whole = false
+
+		/** Copied as it is, alpha and all, over whatever the framebuffer holds. */
+		private val copied = Paint().apply { blendMode = BlendMode.SRC }
 
 		override fun frame(width: Int, height: Int, draw: (Canvas) -> Unit): Boolean {
 			if (width <= 0 || height <= 0)
@@ -191,11 +224,76 @@ internal sealed interface Pixels : AutoCloseable {
 			current()
 
 			val surface = surfaceOf(width, height) ?: return false
+			val held =
+				if (keeping)
+					keptOf(width, height)
+				else
+					null
 
-			draw(surface.canvas)
+			if (held == null) {
+				draw(surface.canvas)
+			} else {
+				draw(held.canvas)
+				held.draw(surface.canvas, 0, 0, copied)
+			}
+			whole = held != null
 			skia.flushAndSubmit(surface)
 
 			return SDL_GL_SwapWindow(window)
+		}
+
+		override fun patch(area: IntRect, draw: (Canvas) -> Unit): Boolean {
+			val held = kept?.takeIf { whole }
+
+			if (held == null) {
+				// Kept from the next frame on.
+				keeping = true
+
+				return false
+			}
+			current()
+
+			val surface = surfaceOf(size.first, size.second) ?: return false
+
+			held.canvas.within(area, draw)
+			held.draw(surface.canvas, 0, 0, copied)
+			skia.flushAndSubmit(surface)
+			// Shown now and not at the display's next refresh, which the frame that follows is swapped on: what
+			// differs from the frame on the screen is a strip of it, so that nothing is seen to tear, and a swap
+			// that waited would keep the frame behind it waiting a refresh more.
+			SDL_GL_SetSwapInterval(0)
+
+			return SDL_GL_SwapWindow(window).also { SDL_GL_SetSwapInterval(interval) }
+		}
+
+		override fun held(area: IntRect): ByteArray? {
+			val held = kept?.takeIf { whole } ?: return null
+
+			current()
+
+			return held.read(area)
+		}
+
+		/** The texture the frame is kept in, of [width] by [height] pixels; null where none can be made. */
+		private fun keptOf(width: Int, height: Int): Surface? {
+			kept?.takeIf { it.width == width && it.height == height }?.let { return it }
+
+			kept?.close()
+			whole = false
+			kept =
+				Surface.makeRenderTarget(
+					skia,
+					false,
+					ImageInfo(
+						width,
+						height,
+						ColorType.RGBA_8888,
+						ColorAlphaType.PREMUL,
+						ColorSpace.sRGB,
+					),
+				)
+
+			return kept
 		}
 
 		private fun surfaceOf(width: Int, height: Int): Surface? {
@@ -245,6 +343,8 @@ internal sealed interface Pixels : AutoCloseable {
 				surface.close()
 				render.close()
 			}
+			kept?.close()
+			copied.close()
 			skia.abandon()
 			skia.close()
 			SDL_GL_MakeCurrent(window, 0L)
@@ -314,8 +414,11 @@ internal sealed interface Pixels : AutoCloseable {
 					}
 
 				// Swapped on the display's refresh, where the platform lets it be; adaptively where it can.
-				if (!SDL_GL_SetSwapInterval(-1))
-					SDL_GL_SetSwapInterval(1)
+				val interval =
+					if (SDL_GL_SetSwapInterval(-1))
+						-1
+					else
+						1.also(::SDL_GL_SetSwapInterval)
 
 				val skia =
 					try {
@@ -329,7 +432,7 @@ internal sealed interface Pixels : AutoCloseable {
 						)
 					}
 
-				return Made.Drawing(Gpu(window, gl, functions, skia, alphaBits() > 0))
+				return Made.Drawing(Gpu(window, gl, functions, skia, alphaBits() > 0, interval))
 			}
 
 			private fun sdlError(): String =
@@ -353,41 +456,66 @@ internal sealed interface Pixels : AutoCloseable {
 		/** Skia's surface over SDL's pixels, and where those pixels were: the same until SDL makes new ones. */
 		private var surface: Pair<Long, Surface>? = null
 
-		override fun frame(width: Int, height: Int, draw: (Canvas) -> Unit): Boolean {
-			val pixels = SDL_GetWindowSurface(window) ?: return false
-			val buffer = pixels.pixels() ?: return false
+		/** Whether a frame has been drawn into the pixels there are now: what a part is drawn over ([patch]). */
+		private var whole = false
+
+		/** Skia's surface over the pixels SDL has for the window now: another, with no frame in it, where they are new. */
+		private fun surface(): Surface? {
+			val pixels = SDL_GetWindowSurface(window) ?: return null
+			val buffer = pixels.pixels() ?: return null
 			val address = MemoryUtil.memAddress(buffer)
 			val key =
 				address xor (pixels.w().toLong() shl 32) xor pixels.h().toLong() xor
 					(pixels.pitch().toLong() shl 48)
 
-			val skia =
-				surface?.takeIf { it.first == key }?.second
-					?: run {
-						surface?.second?.close()
-						Surface
-							.makeRasterDirect(
-								// SDL's window pixels are XRGB8888: B, G, R and a byte unused, in memory order; or, for
-								// a window with an alpha channel, ARGB8888, its fourth byte the alpha the colours are
-								// already multiplied by, as what composites it expects.
-								ImageInfo(
-									pixels.w(),
-									pixels.h(),
-									ColorType.BGRA_8888,
-									if (alpha)
-										ColorAlphaType.PREMUL
-									else
-										ColorAlphaType.OPAQUE,
-								),
-								address,
-								pixels.pitch(),
-							).also { surface = key to it }
-					}
+			surface?.takeIf { it.first == key }?.let { return it.second }
+
+			surface?.second?.close()
+			whole = false
+
+			return Surface
+				.makeRasterDirect(
+					// SDL's window pixels are XRGB8888: B, G, R and a byte unused, in memory order; or, for
+					// a window with an alpha channel, ARGB8888, its fourth byte the alpha the colours are
+					// already multiplied by, as what composites it expects.
+					ImageInfo(
+						pixels.w(),
+						pixels.h(),
+						ColorType.BGRA_8888,
+						if (alpha)
+							ColorAlphaType.PREMUL
+						else
+							ColorAlphaType.OPAQUE,
+					),
+					address,
+					pixels.pitch(),
+				).also { surface = key to it }
+		}
+
+		override fun frame(width: Int, height: Int, draw: (Canvas) -> Unit): Boolean {
+			val skia = surface() ?: return false
 
 			draw(skia.canvas)
+			whole = true
 
 			return SDL_UpdateWindowSurface(window)
 		}
+
+		override fun patch(area: IntRect, draw: (Canvas) -> Unit): Boolean {
+			val skia = surface()?.takeIf { whole } ?: return false
+
+			skia.canvas.within(area, draw)
+
+			// Only what was drawn again is given to the platform: the rest of what it shows is as it was.
+			return MemoryStack.stackPush().use { stack ->
+				val changed = SDL_Rect.calloc(1, stack)
+
+				changed[0].set(area.left, area.top, area.width, area.height)
+				SDL_UpdateWindowSurfaceRects(window, changed)
+			}
+		}
+
+		override fun held(area: IntRect): ByteArray? = surface()?.takeIf { whole }?.read(area)
 
 		override fun close() {
 			surface?.second?.close()
@@ -395,6 +523,35 @@ internal sealed interface Pixels : AutoCloseable {
 		}
 	}
 }
+
+/** [draw] drawing on this canvas, kept to [area] of it. */
+internal inline fun Canvas.within(area: IntRect, draw: (Canvas) -> Unit) {
+	save()
+	try {
+		clipRect(
+			Rect.makeLTRB(
+				area.left.toFloat(),
+				area.top.toFloat(),
+				area.right.toFloat(),
+				area.bottom.toFloat(),
+			),
+		)
+		draw(this)
+	} finally {
+		restore()
+	}
+}
+
+/** The pixels of [area] of this surface, four bytes each; null where they cannot be read. */
+internal fun Surface.read(area: IntRect): ByteArray? =
+	Bitmap().use { bitmap ->
+		if (bitmap.allocPixels(ImageInfo.makeN32Premul(area.width, area.height)) &&
+			readPixels(bitmap, area.left, area.top)
+		)
+			bitmap.readPixels()
+		else
+			null
+	}
 
 /**
  * OpenGL's functions by name, as Skia asks for them: SDL's lookup, through an upcall Skia can call. EGL's own

@@ -96,6 +96,23 @@ presses a shortcut on a window nothing was ever focused in.
 holds; there is no lock to forget. These are meant in place of `synchronized`, `@Synchronized` and hand-held
 locks.
 
+## A letter on the screen before its frame
+
+A frame is the whole window composed, laid out, drawn and shown: some milliseconds, however little changed. So
+that a letter typed does not wait for one, whatever handles an event and knows it changed only a small place says
+so (`LocalNativeWindow.current?.ahead(area)`), and as soon as the event is handled the window draws that place
+alone, over the frame on the screen, and shows it. It is the window's real content that is drawn there (not a
+guess at it), so whatever lies over the place is drawn as it is; what only changes when the content is composed
+again arrives with the frame, which follows whole as it always did.
+
+`editor` does this by itself: after a key it compares what it last painted with what it would paint now, and
+where the rows are the same rows and a few of them differ, asks for those. A line broken, a row that wraps onto
+another, a scroll, are left to the frame.
+
+It is on by default, on every way a window is drawn (OpenGL, the CPU, Wayland's shared memory).
+`-Dprime.window.ahead=off` or `PRIME_AHEAD=off` turns it off; `check` leaves it on and says on stderr whenever
+the frame that follows draws the place otherwise than it was drawn ahead.
+
 ## Using them from a program
 
 A program takes this repository as an input of its flake, and its Gradle builds the libraries from source

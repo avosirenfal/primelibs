@@ -242,6 +242,17 @@ internal class Frame(
 	}
 }
 
+/**
+ * A line's number laid out, how wide it is and how far down its baseline: asked of what laid it out once, and not
+ * each time the gutter is painted.
+ */
+internal class Numbered(
+	val words: Paragraph,
+) {
+	val wide: Float = words.maxIntrinsicWidth
+	val baseline: Float = words.firstBaseline
+}
+
 /** Where a long line's pieces are set from, where rows are not broken: piece [index] is [x] from the line's start. */
 private class Chain(
 	val index: Int,
@@ -338,7 +349,7 @@ internal class View(
 	/** The pieces and the lines made ready since the text, what is drawn onto it, or the room last changed. */
 	private val blocks = HashMap<Piece, Block>()
 	private val lines = HashMap<Int, Line>()
-	private val numbered = HashMap<Int, Paragraph>()
+	private val numbered = HashMap<Int, Numbered>()
 	private var made: Frame? = null
 	private var madeAt = -1
 
@@ -1373,7 +1384,7 @@ internal class View(
 		}
 
 	/** A line's number laid out, to be drawn in the gutter: [strong], for the line the caret is in. */
-	fun number(line: Int, strong: Boolean): Paragraph {
+	fun number(line: Int, strong: Boolean): Numbered {
 		if (numbered.size > NUMBERS)
 			numbered.clear()
 
@@ -1383,13 +1394,15 @@ internal class View(
 			else
 				line,
 		) {
-			setting.paragraph(
-				(line + 1).toString(),
-				if (strong)
-					setting.number.copy(color = setting.muted)
-				else
-					setting.number,
-				null,
+			Numbered(
+				setting.paragraph(
+					(line + 1).toString(),
+					if (strong)
+						setting.number.copy(color = setting.muted)
+					else
+						setting.number,
+					null,
+				),
 			)
 		}
 	}

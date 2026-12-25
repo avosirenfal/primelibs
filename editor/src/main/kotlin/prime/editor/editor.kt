@@ -28,11 +28,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLocaleList
@@ -50,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import prime.decoration.Decorations
@@ -65,6 +70,7 @@ import prime.ui.Space
 import prime.ui.wheelScrolled
 import prime.values.Handle
 import prime.values.Value
+import prime.window.LocalNativeWindow
 
 /*
  * The text editor: a composable that shows a text and says what the user did to it.
@@ -361,15 +367,51 @@ fun Editor(
 	keys.onKey = onKey
 
 	// The caret is lit while it has just moved or typed, and then blinks, where anything moves for its own sake.
-	var lit by remember { mutableStateOf(true) }
+	// What is kept is the stir it was last put out for: it is lit again the moment it is stirred, as the key is
+	// heard and before anything is composed, which is when it is first painted again (sight.kt).
+	var out by remember { mutableStateOf<Int?>(null) }
 
 	LaunchedEffect(editing.stirred, shown, motion) {
-		lit = true
+		out = null
 		if (shown && motion)
 			while (true) {
 				delay(BLINK_MILLIS)
-				lit = !lit
+				out = if (out == null) editing.stirred else null
 			}
+	}
+
+	/** The caret, where it is painted now. */
+	fun caret(): Caret? = editing.caret.takeIf { shown && out != editing.stirred }
+
+	// What was last painted, and where in the window: what a key changed of it is drawn ahead of the frame.
+	val window = LocalNativeWindow.current
+	val painted = remember(view) { Before() }
+
+	/** What the key just heard changed of what is painted, asked to be drawn ahead of the frame: a few rows, or nothing. */
+	fun early() {
+		val was = painted.sight ?: return
+		val rows =
+			was.differing(Sight.of(view, editing.selection, caret()), setting.line * EARLY_ROWS)
+				?: return
+		val spill = ceil(setting.line * EARLY_SPILL)
+
+		val area =
+			Rect(
+				painted.within.left,
+				painted.at.y + rows.start - spill,
+				painted.within.right,
+				painted.at.y + rows.endInclusive + spill,
+			).intersect(painted.within)
+
+		if (!area.isEmpty)
+			window?.ahead(
+				IntRect(
+					floor(area.left).toInt(),
+					floor(area.top).toInt(),
+					ceil(area.right).toInt(),
+					ceil(area.bottom).toInt(),
+				),
+			)
 	}
 
 	BoxWithConstraints(
@@ -403,8 +445,12 @@ fun Editor(
 							if (!it.isFocused)
 								keys.forgotten()
 						}.focusRequester(requester)
-						.onKeyEvent(keys::heard)
-						.focusable()
+						.onKeyEvent { event ->
+							keys.heard(event).also { heard ->
+								if (heard)
+									early()
+							}
+						}.focusable()
 				else
 					Modifier,
 			),
@@ -454,9 +500,17 @@ fun Editor(
 					val placed = measurable.measure(Constraints.fixed(width, height))
 
 					layout(placed.width, placed.height) { placed.place(0, 0) }
+				}.onGloballyPositioned {
+					painted.at = it.positionInWindow()
+					painted.within = it.boundsInWindow()
 				}.drawBehind {
 					view.seen
-					editor(view, tones, editing.selection, editing.caret.takeIf { shown && lit })
+
+					val caret = caret()
+
+					if (window != null)
+						painted.sight = Sight.of(view, editing.selection, caret)
+					editor(view, tones, editing.selection, caret)
 				},
 		) {
 			if (tall)
@@ -481,6 +535,22 @@ fun Editor(
 		}
 	}
 }
+
+/**
+ * What an editor last painted ([sight]), where in its window it is ([at]), and how much of the window it is seen in
+ * ([within]), in the window's pixels: kept between one painting and the next key.
+ */
+private class Before {
+	var sight: Sight? = null
+	var at = Offset.Zero
+	var within = Rect.Zero
+}
+
+/** How many rows a key may have changed and still have them drawn ahead of the frame; more is left to the frame. */
+private const val EARLY_ROWS = 8
+
+/** How far above and below the rows that changed is drawn with them, in heights of a row: what hangs out of a row. */
+private const val EARLY_SPILL = 0.25f
 
 /** How tall an editor as tall as its text was last found to be, in pixels: kept between one drawing and the next. */
 private class Fitted {

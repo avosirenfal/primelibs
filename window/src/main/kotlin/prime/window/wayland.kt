@@ -1,5 +1,6 @@
 package prime.window
 
+import androidx.compose.ui.unit.IntRect
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -428,6 +429,11 @@ internal class ShmBuffer private constructor(
 ) {
 	var busy = false
 
+	/** The pixels of [other], which is as large, made this one's. */
+	fun copied(other: ShmBuffer) {
+		MemorySegment.copy(other.memory, 0, memory, 0, size)
+	}
+
 	/** Let go of: Skia's surface, the compositor's buffer, and the memory. */
 	fun free() {
 		surface.close()
@@ -566,6 +572,9 @@ internal class WaylandPixels private constructor(
 
 	private val buffers = ArrayList<ShmBuffer>()
 
+	/** The buffer that holds the frame on the screen, while there is one: what a part is drawn over ([patch]). */
+	private var shown: ShmBuffer? = null
+
 	/** What tells this a buffer is the compositor's no longer: `wl_buffer.release`, an upcall to [released]. */
 	private val listener: MemorySegment =
 		arena.allocate(ADDRESS).also {
@@ -606,6 +615,8 @@ internal class WaylandPixels private constructor(
 		buffers
 			.filter { !it.busy && (it.width != width || it.height != height) }
 			.forEach {
+				if (it === shown)
+					shown = null
 				it.free()
 				buffers.remove(it)
 			}
@@ -616,12 +627,41 @@ internal class WaylandPixels private constructor(
 				?: return false
 
 		draw(buffer.surface.canvas)
+		show(buffer)
 
+		return true
+	}
+
+	override fun patch(area: IntRect, draw: (Canvas) -> Unit): Boolean {
+		val last = shown ?: return false
+
+		Wl.dispatchPending(display, queue)
+
+		// The frame on the screen is in a buffer the compositor may hold still, which is then not drawn over: it is
+		// copied into another, and the part drawn there. A compositor that keeps its own copy has let go of it.
+		val buffer =
+			last.takeIf { !it.busy }
+				?: (
+					buffers.firstOrNull {
+						!it.busy && it.width == last.width && it.height == last.height
+					} ?: made(last.width, last.height)?.also { buffers += it }
+				)?.also { it.copied(last) }
+				?: return false
+
+		buffer.surface.canvas.within(area, draw)
+		show(buffer)
+
+		return true
+	}
+
+	override fun held(area: IntRect): ByteArray? = shown?.surface?.read(area)
+
+	/** [buffer], with a frame in it, given to the compositor: the frame on the screen from here on. */
+	private fun show(buffer: ShmBuffer) {
 		buffer.busy = true
 		Wl.show(surface, buffer)
 		Wl.flush(display)
-
-		return true
+		shown = buffer
 	}
 
 	/** A buffer of [width] by [height] pixels, told to say when the compositor lets go of it; null where none can be made. */
@@ -631,6 +671,7 @@ internal class WaylandPixels private constructor(
 		}
 
 	override fun close() {
+		shown = null
 		buffers.forEach(ShmBuffer::free)
 		buffers.clear()
 		Wl.destroy.invoke(shm)

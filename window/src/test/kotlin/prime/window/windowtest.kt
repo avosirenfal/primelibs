@@ -2,6 +2,7 @@ package prime.window
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,8 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import java.nio.file.Path
 import kotlinx.collections.immutable.toPersistentList
@@ -28,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -236,6 +241,81 @@ class WindowTest {
 
 		/** As it is given a click. */
 		Clicked,
+	}
+
+	@Test
+	fun whatAnEventChangedIsDrawnAheadOfTheFrameAsTheFrameThenDrawsIt() {
+		assumeTrue(
+			System.getProperty("window.display") != null,
+			"needs a display: -Pwindow.display",
+		)
+
+		var first = -1 to -1
+		var second = -1 to -1
+		var recorded = 0
+
+		// What is drawn ahead is compared with the frame that follows it.
+		System.setProperty("prime.window.ahead", "check")
+		try {
+			application("prime-test") {
+				var typed by remember { mutableStateOf(0) }
+				val focus = remember { FocusRequester() }
+
+				Window(
+					onCloseRequest = ::exitApplication,
+					title = "ahead",
+					size = DpSize(300.dp, 200.dp),
+				) {
+					Box(
+						Modifier
+							.fillMaxSize()
+							.focusRequester(focus)
+							.onKeyEvent {
+								// Each letter typed changes what is drawn in one corner, and says so.
+								typed++
+								window.ahead(IntRect(0, 0, 60, 40))
+								true
+							}.focusable()
+							.drawBehind {
+								recorded++
+								drawRect(Color.White)
+								drawRect(
+									if (typed % 2 == 0) Color.Blue else Color.Red,
+									size = Size(60f, 40f),
+								)
+							},
+					)
+
+					LaunchedEffect(Unit) {
+						push(window, SDL_EVENT_WINDOW_FOCUS_GAINED)
+						focus.requestFocus()
+						delay(500)
+
+						fun type() =
+							push(window, SDL_EVENT_TEXT_INPUT) {
+								org.lwjgl.sdl.SDL_TextInputEvent
+									.ntext(it.address(), text("x"))
+							}
+
+						// The first asked for may find no frame kept to draw over; the second finds the one after it.
+						type()
+						delay(300)
+						first = window.aheads to window.undone
+						type()
+						delay(300)
+						second = window.aheads to window.undone
+						exitApplication()
+					}
+				}
+			}
+		} finally {
+			System.clearProperty("prime.window.ahead")
+		}
+
+		// Drawn ahead once at least, and what the frame then drew there was the same.
+		assertTrue(second.first >= 1, "drawn ahead: $first, then $second")
+		assertEquals(0, second.second, "taken back by the frame: $first, then $second")
+		assertTrue(recorded >= 3, "its drawing was recorded $recorded times")
 	}
 
 	@Test

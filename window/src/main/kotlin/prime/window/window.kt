@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import java.awt.Cursor
 import java.lang.foreign.MemorySegment
@@ -245,6 +247,27 @@ class NativeWindow internal constructor(
 	 * (it is shown, uncovered, resized, or scaled), and only a drawing of the whole of it puts them back.
 	 */
 	private var mustDraw = true
+
+	/**
+	 * Whether a part of the window has been drawn ahead since its last frame ([ahead]): the frame that follows is
+	 * drawn whatever the scene says is left to draw, which drawing the part took for done.
+	 */
+	private var patched = false
+
+	/** Whether parts of the window are drawn ahead of its frame, where asked: as the user says, and else they are. */
+	private val ahead = Ahead.configured()
+
+	/** What of the window was asked to be drawn ahead of its frame, as the event now being handled was given. */
+	private var early: IntRect? = null
+
+	/** What was drawn ahead of the frame, and where, for the frame that follows to be compared with ([Ahead.Check]). */
+	private var checked: Pair<IntRect, ByteArray>? = null
+
+	/** How many parts have been drawn ahead of a frame, and how many of them the frame then drew otherwise. */
+	internal var aheads = 0
+		private set
+	internal var undone = 0
+		private set
 
 	// What fails as the window's content is composed again, or in an effect or a coroutine of it, never reaches
 	// whoever asked for the frame: the recomposer's own coroutine ends with it, and tells whoever is in its context.
@@ -721,6 +744,70 @@ class NativeWindow internal constructor(
 		SDL_RaiseWindow(sdl)
 	}
 
+	/**
+	 * [area] of the window, in its pixels, drawn again as its content now is and shown, ahead of the next frame
+	 * (ahead.kt): asked for by what is given an event, as it is given it, where the event changed what it draws
+	 * there and nothing it draws anywhere else. Done once the event has been handled, where the frame on the screen
+	 * is there to be drawn over; the frame that follows is the whole window, as ever.
+	 */
+	fun ahead(area: IntRect) {
+		early = early?.let {
+			IntRect(
+				minOf(it.left, area.left),
+				minOf(it.top, area.top),
+				maxOf(it.right, area.right),
+				maxOf(it.bottom, area.bottom),
+			)
+		} ?: area
+	}
+
+	/** What was asked to be drawn ahead as the last event was handled, drawn and shown. */
+	private fun early() {
+		val area = (early ?: return).intersect(IntRect(IntOffset.Zero, pixelSize))
+
+		early = null
+		// Only over a frame that is on the screen, and whole: not one the platform has taken the pixels of.
+		if ((life as? Life.Sound)?.drawn != true || mustDraw || area.isEmpty ||
+			ahead == Ahead.Off
+		)
+			return
+
+		// What was written as the event was handled is told to what draws, as composing again would tell it.
+		Snapshot.sendApplyNotifications()
+
+		val drew =
+			pixels.patch(area) { canvas ->
+				canvas.clear(0)
+				scene.draw(canvas.asComposeCanvas())
+			}
+
+		if (!drew)
+			return
+		patched = true
+		aheads++
+		invalidate()
+		if (ahead == Ahead.Check)
+			checked = pixels.held(area)?.let { area to it }
+	}
+
+	/** What was drawn ahead of this frame compared with what the frame drew there, and said where they differ. */
+	private fun check() {
+		val (area, was) = checked ?: return
+
+		checked = null
+
+		val differ = pixels.held(area)?.let { differing(was, it) } ?: return
+
+		if (differ > 0) {
+			undone++
+			System.err.println(
+				"prime.window: window $id: of what was drawn ahead of the frame " +
+					"(${area.width} by ${area.height} at ${area.left}, ${area.top}), " +
+					"$differ pixels are other in the frame",
+			)
+		}
+	}
+
 	/** A frame drawn, if one was asked for: the scene's frame, its layout and its drawing, into the window's pixels. */
 	internal fun frame(nanos: Long) {
 		// As it was before the frame: what the frame is the first of, and what it has shown, is told by that.
@@ -739,14 +826,16 @@ class NativeWindow internal constructor(
 				recomposer.performFrame(nanos)
 				scene.measureAndLayout()
 
-				if (!mustDraw && !scene.hasPendingDraw && before.drawn)
+				if (!mustDraw && !patched && !scene.hasPendingDraw && before.drawn)
 					return asked()
 
 				mustDraw = false
-				pixels.frame(pixelSize.width, pixelSize.height) { canvas ->
-					canvas.clear(0)
-					scene.draw(canvas.asComposeCanvas())
-				}
+				patched = false
+				pixels
+					.frame(pixelSize.width, pixelSize.height) { canvas ->
+						canvas.clear(0)
+						scene.draw(canvas.asComposeCanvas())
+					}.also { check() }
 			} catch (error: RuntimeException) {
 				// Said with what it was laying out, for a fault of Compose's own to be found; then failed as before.
 				System.err.println(frameReport(error, title, rootsOf(owners)))
@@ -804,11 +893,19 @@ class NativeWindow internal constructor(
 	private var pointer = Offset.Zero
 	private var pressed = PointerButtons()
 
-	/** One of SDL's events for this window, handled; none but a request to close it, once it has failed. */
+	/**
+	 * One of SDL's events for this window, handled; none but a request to close it, once it has failed. What the
+	 * window's content asked to be drawn ahead of the frame as it was given the event ([ahead]) is drawn then.
+	 */
 	internal fun handle(event: SDL_Event) {
 		if (life.failed && event.type() != SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 			return
 
+		given(event)
+		early()
+	}
+
+	private fun given(event: SDL_Event) {
 		when (event.type()) {
 			SDL_EVENT_WINDOW_CLOSE_REQUESTED -> onCloseRequest()
 			SDL_EVENT_WINDOW_RESIZED, SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED -> {

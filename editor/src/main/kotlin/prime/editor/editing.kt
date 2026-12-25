@@ -155,9 +155,7 @@ internal class Editing(
 		if (onto !== given || carried !== history) {
 			val were = decorations
 
-			given = onto
-			carried = history
-			decorations = onto.through(history)
+			carry(onto)
 			if (decorations !== were)
 				view.redecorated()
 		}
@@ -209,13 +207,25 @@ internal class Editing(
 		return change
 	}
 
-	/** The text is [after], by [change]: written down, and what is seen kept where it was. */
+	/**
+	 * The text is [after], by [change]: written down, what is drawn onto the text carried over the change, and
+	 * what is seen kept where it was. The text is then ready to be painted as it is, before anything is composed
+	 * again: what a key changed is drawn ahead of the frame (sight.kt).
+	 */
 	private fun changed(change: Change, after: Rope) {
 		val before = rope
 
 		rope = after
 		history = (history + Step(before, change, after)).takeLast(STEPS)
+		carry(given)
 		view.changed(before, change)
+	}
+
+	/** What the caller draws onto the text is [onto]: carried over the changes made since it was made. */
+	private fun carry(onto: Decorations) {
+		given = onto
+		carried = history
+		decorations = onto.through(history)
 	}
 
 	/** [offset], or where the character it is inside of begins: no caret is ever inside a character. */
