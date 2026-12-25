@@ -214,8 +214,9 @@ private val TITLE_WIDTH = 180.dp
 private const val TITLE_SHARE = 0.4f
 
 /**
- * A row of a card that sets something: its [title], what it does ([description]), and the [control] that sets it, at
- * the row's end. A row that is not [enabled] is dimmed, its control with it.
+ * A row of a card that sets something: its [title], what it does ([description], a few words under the title), and
+ * the [control] that sets it, at the row's end. What takes a sentence to explain is its [tip]: a small mark after
+ * the title, and the pointer resting on either says it. A row that is not [enabled] is dimmed, its control with it.
  *
  * The control is as wide as it asks to be, short of the room the title is always left ([TITLE_WIDTH], or
  * [TITLE_SHARE] of a narrow row), so that a wide control never squeezes the title into a column of letters; a control
@@ -227,14 +228,27 @@ fun SettingRow(
 	modifier: Modifier = Modifier,
 	description: String? = null,
 	enabled: Boolean = true,
+	tip: String? = null,
 	control: @Composable RowScope.() -> Unit,
 ) {
 	val type = LocalType.current
+	val palette = LocalPalette.current
 
 	Layout(
 		content = {
 			Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-				Text(title, style = type.body)
+				if (tip == null)
+					Text(title, style = type.body)
+				else
+					Tip(tip) {
+						Row(
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(Space.xs),
+						) {
+							Text(title, style = type.body)
+							GlyphIcon(Glyph.Help, palette.textFaint, type.icon * 0.8f)
+						}
+					}
 				description?.let { Text(it, style = type.muted) }
 			}
 			Row(

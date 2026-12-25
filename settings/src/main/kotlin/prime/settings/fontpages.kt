@@ -44,26 +44,26 @@ import prime.ui.featuresOf
  * gives it, where the font gives one.
  */
 
-/** A feature, or a few that go together, turned on and off as one: what it is called, and what it does. */
+/** A feature, or a few that go together, turned on and off as one: what it is called, and what it does, said when asked. */
 private data class Toggle(
 	val label: String,
-	val description: String,
+	val tip: String?,
 	val tags: List<FeatureTag>,
 ) {
-	constructor(label: String, description: String, vararg tags: String) :
-		this(label, description, tags.mapNotNull(FeatureTag::of))
+	constructor(label: String, tip: String, vararg tags: String) :
+		this(label, tip, tags.mapNotNull(FeatureTag::of))
 }
 
 /** Features of which one at most is on: what they choose between, and each choice by its name. */
 private data class Choice(
 	val label: String,
-	val description: String,
+	val tip: String,
 	val options: PersistentList<Pair<String, FeatureTag?>>,
 ) {
-	constructor(label: String, description: String, vararg options: Pair<String, String?>) :
+	constructor(label: String, tip: String, vararg options: Pair<String, String?>) :
 		this(
 			label,
-			description,
+			tip,
 			options.map { (name, tag) -> name to tag?.let(FeatureTag::of) }.toPersistentList(),
 		)
 
@@ -146,7 +146,7 @@ fun FontFeaturesModal(
 	fun Row(toggle: Toggle, tag: String = toggle.tags.first().name) {
 		val there = toggle.tags.any(has::contains)
 
-		SettingRow(toggle.label, description = toggle.description, enabled = there) {
+		SettingRow(toggle.label, enabled = there, tip = toggle.tip) {
 			Switch(
 				toggle.tags.any { features[it] != 0 },
 				Modifier.testTag("feature:$tag"),
@@ -159,7 +159,7 @@ fun FontFeaturesModal(
 	fun Row(choice: Choice) {
 		val there = choice.tags.any(has::contains)
 
-		SettingRow(choice.label, description = choice.description, enabled = there) {
+		SettingRow(choice.label, enabled = there, tip = choice.tip) {
 			Segmented(
 				choice.options,
 				choice.options.firstOrNull { (_, tag) -> tag != null && features[tag] != 0 }
@@ -200,7 +200,7 @@ fun FontFeaturesModal(
 					Row(
 						Toggle(
 							it.name ?: "$called ${it.tag.name.drop(2).trimStart('0')}",
-							it.tag.name,
+							null,
 							listOf(it.tag),
 						),
 					)
@@ -259,14 +259,11 @@ private val CHOICE = 180.dp
 /** How letters are put onto pixels in every window, set: each as the platform does it until another is chosen. */
 @Composable
 fun RenderingSection(rendering: Rendering, onChange: (Rendering) -> Unit) {
-	Section(
-		"Text rendering",
-		description = "How letters are drawn onto the pixels of the screen, in every window.",
-	) {
+	Section("Text rendering") {
 		Card {
 			SettingRow(
 				"Smoothing",
-				description =
+				tip =
 					"How the edges of letters are softened. Subpixel uses the red, green and blue " +
 						"of each pixel, and is sharper on most flat screens.",
 			) {
@@ -279,7 +276,7 @@ fun RenderingSection(rendering: Rendering, onChange: (Rendering) -> Unit) {
 			}
 			SettingRow(
 				"Hinting",
-				description =
+				tip =
 					"How far letters are fitted to the pixel grid. More is sharper at small sizes, " +
 						"and less true to the font's shapes.",
 			) {
@@ -292,7 +289,7 @@ fun RenderingSection(rendering: Rendering, onChange: (Rendering) -> Unit) {
 			}
 			SettingRow(
 				"Letter positions",
-				description =
+				tip =
 					"Whether a letter may sit between pixels, where its line puts it, or is moved " +
 						"onto the nearest whole one.",
 			) {
@@ -305,7 +302,7 @@ fun RenderingSection(rendering: Rendering, onChange: (Rendering) -> Unit) {
 			}
 			SettingRow(
 				"Automatic hinting",
-				description = "Fit letters to the grid by the renderer's own rules, not the font's.",
+				tip = "Fit letters to the grid by the renderer's own rules, not the font's.",
 			) {
 				Switch(rendering.autoHinting, Modifier.testTag("auto-hinting")) {
 					onChange(rendering.copy(autoHinting = it))
