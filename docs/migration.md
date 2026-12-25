@@ -139,29 +139,47 @@ what a monitor does uncontended, but that is a claim to check there and not to a
 
 ## prism
 
-prism is where most of this came from, so most of it is deletion.
+prism is where most of this came from. It is moved in two steps, and the first is done (prism's
+`claude/youthful-bardeen-6u8o57`).
 
-| Module | Becomes |
+**Done: what is the same thing under another name.**
+
+| Module | Became |
 | --- | --- |
-| `ffi`, `parsing`, `cli`, `platform`, `linux`, `macos`, `dbus`, `ebpf`, `ebpf-loader`, `window` | Deleted whole; depend on the library of the same name. |
-| `shared` | Deleted but for `frecency.kt`; see the table of names above. |
-| `preferences` | `store.kt` is `settings`; `theme.kt`, `typography.kt`, `quarters.kt`, `moved.kt`, `scrolling.kt` are `ui`. The rest (what prism's preferences are) stays. |
-| `browser` | The components are `ui` (`cells`, `changer`, `combo`, `edits`, `elements`, `glyphs`, `layout`, `menu`, `menuview`, `render`, `reorder`, `results`, `scrolling`, `select`, `theme`, `actionmenu`, `ansi`, the X11 title bar); `bindings.kt`, `keyboard.kt` and `mousebuttons.kt` are `keys`; `bind.kt` is `settings`. The file browser itself stays. |
-| `explorer` | `settings.kt`, `settingsframe.kt`, `settingsview.kt` and `bindingspage.kt` are `settings`; `failed.kt` is `ui`. prism's own pages stay, as pages given to `SettingsFrame`. |
-| `app` | `host.kt`, `pick.kt` and `theme.kt` are `ui`; `portal.kt` (reading the desktop's light or dark) is `appearance`. |
-| `launcher` | `bindings.kt` is `keys`. The window it is shown in (`explorer/windows.kt`, a `WindowRole.Overlay`) is `window`'s. |
-| `desktop`, `portal` | Stay. `portal` is prism answering as the desktop's file chooser, which is prism's alone. |
+| `ffi`, `parsing`, `cli`, `platform`, `linux`, `macos`, `dbus`, `ebpf`, `ebpf-loader`, `window`, `ktlint-rules`, `build-logic`, the version catalog, `compose-stability.conf` | Deleted whole; the library of the same name. |
+| `shared` | `guarded.kt` is `concurrent`, `stored.kt` and `whole.kt` are `stored`, `immutables.kt` and `values.kt` are `values`, `scrolling.kt` is `window`. `frecency.kt` stays, with prism's name as a `Program` beside it (`PROGRAM`), which `OwnFolders.of` is given wherever prism asks for its folders. |
 
-Particular to prism:
+- The catalog is the libraries', with the one library only prism uses (zstd) added in its `settings.gradle.kts`.
+- A module's group and version were its convention's; they are in prism's `gradle.properties`, since the package's
+  wrapper orders the jars by their names (`app-0.1.0.jar`).
+- `prism.clang` and `PRISM_CLANG` are `prime.clang` and `PRIME_CLANG`; `PRISM_DRAWING`, `PRISM_WINDOW_LOG` and
+  `PRISM_STALL_LOG` are `PRIME_*` (code, tools, docs, the flake and the package).
+- Its stability test is the one line over itself and the libraries, and passes.
+- `nix/package.nix` and `nix/package-darwin.nix` are given `primelibs` and say
+  `postUnpack = primelibs.lib.checkout { into = "$NIX_BUILD_TOP/primelibs"; };`; `runtimeLibs` is libbpf and
+  `primelibs.lib.runtimeLibs pkgs`. `nix/deps.json` was written again on Linux. `nix/deps-darwin.json` has to be
+  written again on a Mac (the `dmg` job of prism's CI does it and keeps the file with the run).
+- The tasks of what was a module of prism's are the included build's: `./gradlew :primelibs:window:demo`,
+  `:primelibs:macos:test`.
 
-- Its own formats (`browser/recents.kt`, `browser/savetypes.kt`) are not JSON and stay as they are, on
-  `prime.stored.Format`. `launcher/launches.kt` wraps one format in another by hand, which is
-  `uses.mapped(::Launches) { it.kept }`.
-- `prism.clang` and `PRISM_CLANG` are `prime.clang` and `PRIME_CLANG` (prism's `README.md`, `flake.nix`,
-  `nix/package.nix` and the watcher's build script name them).
-- `browser/host.kt` has prism's own `HearingKeys(session, preferences)`, which knows prism's session. The
-  library's is the general one under it: `HearingKeys(bindings, onAction = { action, chord -> … })`. prism's
-  becomes a few lines that call it, or goes.
+**To do: what the libraries made general.** `ui`, `keys`, `settings` and `appearance` were lifted from prism's
+`browser`, `explorer`, `preferences`, `launcher`, `app` and `portal` by way of llm-frontend, which had already made
+them a program's rather than a file manager's. So prism's own files are not the libraries' under another name, and
+each holds things that stay prism's:
+
+| prism's file | The library has | Stays prism's |
+| --- | --- | --- |
+| `browser/bindings.kt` | `keys`: `Scope` (a sealed type: `Window`, `Content(name)`, `Leftover`, `Modal(name)`), `Bindable`, `Chord`, `Keys`, `Bindings` with `before`/`after`/`heard`/`holding` | `Action`, `KeyGroups`, `Custom`, `Searching`; its scopes become values (`Scope.Content("file list")`, `Scope.Modal("search window")`), and cursor moves say `moves`. `Bindings.window`, `listing`, `search`, `movement`, `leftover`, `opening`, `opened` are what `before` and `after` answer, given where the keyboard is. |
+| `browser/keyboard.kt`, `host.kt` | `keys`: `Keyboard`, `HearingKeys(bindings, modal, focus, onAction)` | prism's `HearingKeys(session, preferences)`, as a few lines over the library's |
+| `browser/theme.kt` | `ui`: `Palette`, `Type`, `Space`, `Dims`, `PrimeTheme` | `BrowserTheme` as `PrimeTheme` with prism's own locals around it (`LocalDateFormat`, `LocalRows`, `LocalClipMarks`, `LocalSidebarScale`), and the file-type colours the palette had (image, audio, video, archive, code…), which the library's does not |
+| `browser/elements.kt`, `menuview.kt`, `bind.kt` | `ui`, `settings` | `ProgressBar`, `PrismContextMenus`, `glyphOf` |
+| `explorer/settings.kt`, `settingsview.kt`, `bindingspage.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages, `BindingsPage` | prism's tabs and pages, as pages given to the library's frame |
+| `preferences/store.kt` | `settings`: `PreferenceFile.open(format, file)`, `JsonFormat` | `PreferenceStore` for prism's `Preferences`, `MemoryPreferences` |
+| `app/theme.kt`, `portal/appearance.kt` | `appearance`: `Appearance`, `desktopColorScheme`, the settings portal | `paletteOf`, `themeOf` |
+| `launcher/bindings.kt` | `keys` | `LauncherAction`, `LauncherGroups` |
+
+`tools/migrate.py --split` and `--unresolved` are for this: an import of a name prism still declares is left
+alone, and what a file used of its own package that left is imported from the library that has it.
 
 ## llm-frontend
 

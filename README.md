@@ -190,3 +190,6 @@ one), and are skipped where it is not.
 
 `tools/lift.py` is what copied a module out of a program and renamed it; it is kept for the modules that are
 still to come.
+
+`tools/migrate.py` goes the other way: it writes a program's imports of the copies it carried as the
+libraries that declare those names now (docs/migration.md, "The build").

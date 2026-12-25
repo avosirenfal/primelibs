@@ -67,7 +67,7 @@ enum class Drawing {
 	;
 
 	companion object {
-		/** As `-Dfabricator.window.drawing=gpu|cpu|auto` or `$PRIME_DRAWING` says; [Auto] where neither does. */
+		/** As `-Dprime.window.drawing=gpu|cpu|auto` or `$PRIME_DRAWING` says; [Auto] where neither does. */
 		fun configured(): Drawing =
 			(
 				System.getProperty(

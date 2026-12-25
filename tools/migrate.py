@@ -9,6 +9,15 @@ their package. Every `import ROOT.MODULE.….Name` in what remains is looked up 
 and written as the library that declares it now: a name that stayed where it was (`prime.ui.Button`), or one that
 moved between libraries (`fabricator.shared.Guarded` is `prime.concurrent.Guarded`).
 
+A module that was split, part of it a library's now and part still the program's, is `--carried` too: an import
+of a name the program still declares in that package is left as it is. One whose parts went to several libraries
+says which with `--split shared=concurrent,values,stored`, most likely first: a name of that module is then taken
+from the first of them that declares it, without a word, where otherwise it would be listed for a person.
+
+What that module's remaining files used of the part that left, they used without an import, being in its
+package. The compiler finds those, and `--unresolved LOG` reads its errors (`Unresolved reference 'Name'`) out of
+a build's output and adds the import of each name that one library declares.
+
 Without `--apply` nothing is written. Either way, what a person should look at is listed: a name no library
 declares (it was renamed, or not lifted), a name several declare where the module does not say which, and each
 name taken from a library other than its module's (right for a module that was split, wrong where two libraries
@@ -72,13 +81,23 @@ def declared_by(line):
 
 SOURCE_SETS = ("main", "testFixtures")
 
+# What is beside the libraries here and is none of them: a program imports nothing of these.
+NOT_LIBRARIES = ("build-logic", "ktlint-rules", "checks", "tools")
 
-def declared():
-    """The names each package of the libraries declares at the top of its files: name -> the packages."""
+
+def skipped(relative):
+    """Whether a file of a program is none of its sources: what a build made, or its copy of the libraries."""
+    return any(part in ("build", ".gradle", ".primelibs", ".kotlin") for part in relative.parts)
+
+
+def declared(under=HERE, source_sets=SOURCE_SETS):
+    """The names each package declares at the top of its files, in the source sets under a checkout: name -> the
+    packages. The libraries', unless it is a program that is asked about."""
     names = collections.defaultdict(set)
 
-    for sources in sorted(HERE.glob("*/src/*/kotlin")):
-        if sources.parent.name not in SOURCE_SETS:
+    for sources in sorted(under.glob("**/src/*/kotlin")):
+        relative = sources.relative_to(under)
+        if sources.parent.name not in source_sets or skipped(relative) or relative.parts[0] in NOT_LIBRARIES:
             continue
         for file in sorted(sources.rglob("*.kt")):
             package = None
@@ -93,10 +112,14 @@ def declared():
     return names
 
 
-def moved(root, carried, names, rest):
-    """What `ROOT.MODULE.rest` is now, or why that cannot be said: (the new path, None) or (None, why)."""
+def moved(root, carried, names, own, split, rest):
+    """What `ROOT.MODULE.rest` is now, or why that cannot be said: (the new path, None) or (None, why). What the
+    program still declares there itself ([own]) is where it was: (None, None)."""
     module, _, path = rest.partition(".")
     parts = path.split(".")
+
+    if parts and f"{root}.{module}" in own.get(parts[0], ()):
+        return None, None
 
     if parts == ["*"]:
         return f"prime.{module}.*", "everything of a module: check that the library has all that was meant"
@@ -109,6 +132,10 @@ def moved(root, carried, names, rest):
             inside = ".".join(parts[at:])
             if same in packages:
                 return f"{same}.{inside}", None
+            # A module said to have been split between libraries: the first of them, as given, that declares it.
+            for library in split.get(module, ()):
+                if f"prime.{library}" in packages:
+                    return f"prime.{library}.{inside}", None
             if len(packages) == 1:
                 # Another library declares it, and only that one: taken to be where it went, and said, since a
                 # name two libraries each have a different thing under reads the same.
@@ -119,16 +146,69 @@ def moved(root, carried, names, rest):
     return None, f"no library declares {parts[0] if parts else path}"
 
 
+UNRESOLVED = re.compile(r"^e: file://(\S+?):\d+:\d+ Unresolved reference '([^']+)'")
+
+
+def imports_added(log, names, apply):
+    """The import of each name a build's output says is unresolved and one library declares, added to the file
+    that lacks it; what several declare, or none, is returned to be listed: why -> the places."""
+    wanted = collections.defaultdict(set)
+    undecided = collections.defaultdict(set)
+
+    for line in log.read_text().splitlines():
+        found = UNRESOLVED.match(line)
+        if not found:
+            continue
+        file, name = pathlib.Path(found.group(1)), found.group(2)
+        packages = names.get(name, ())
+        if len(packages) == 1:
+            wanted[file].add(f"{next(iter(packages))}.{name}")
+        elif packages:
+            undecided[f"{name} is declared by several: {', '.join(sorted(packages))}"].add(file.name)
+        else:
+            undecided[f"no library declares {name}"].add(file.name)
+
+    for file, paths in sorted(wanted.items()):
+        lines = file.read_text().split("\n")
+        have = {line.split()[1] for line in lines if line.startswith("import ") and len(line.split()) == 2}
+        new = sorted(paths - have)
+        if not new:
+            continue
+        # After the last import there is, or after the package where there is none: the formatter orders them.
+        at = max(
+            (number for number, line in enumerate(lines) if line.startswith("import ")),
+            default=next((number for number, line in enumerate(lines) if line.startswith("package ")), -1),
+        )
+        blank = [] if any(line.startswith("import ") for line in lines) else [""]
+        lines[at + 1:at + 1] = blank + [f"import {path}" for path in new]
+        if apply:
+            file.write_text("\n".join(lines))
+
+    return len(wanted), {why: sorted(places) for why, places in undecided.items()}
+
+
 def main():
     asked = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     asked.add_argument("program", type=pathlib.Path)
     asked.add_argument("--root", required=True)
     asked.add_argument("--carried", required=True)
+    asked.add_argument("--split", action="append", default=[], metavar="MODULE=LIBRARY,…")
+    asked.add_argument("--unresolved", type=pathlib.Path, help="a build's output, to add the imports it lacks")
     asked.add_argument("--apply", action="store_true")
     given = asked.parse_args()
 
     carried = given.carried.split(",")
     names = declared()
+
+    if given.unresolved:
+        changed, undecided = imports_added(given.unresolved, names, given.apply)
+        print(f"{changed} files {'given' if given.apply else 'would be given'} imports")
+        for why, places in sorted(undecided.items()):
+            print(f"  {why}: {' '.join(places)}")
+        return 0
+
+    own = declared(given.program, ("main", "test", "testFixtures"))
+    split = {module: libraries.split(",") for module, _, libraries in (said.partition("=") for said in given.split)}
     imported = re.compile(
         rf"^(import\s+){re.escape(given.root)}\.((?:{'|'.join(map(re.escape, carried))})\.[\w.*`]+)(.*)$"
     )
@@ -139,7 +219,7 @@ def main():
 
     for file in sorted(given.program.rglob("*.kt")) + sorted(given.program.rglob("*.kts")):
         relative = file.relative_to(given.program)
-        if any(part in ("build", ".gradle", ".primelibs", ".kotlin") for part in relative.parts):
+        if skipped(relative):
             continue
 
         lines = file.read_text().split("\n")
@@ -147,7 +227,7 @@ def main():
         for number, line in enumerate(lines, 1):
             found = imported.match(line)
             if found:
-                now, why = moved(given.root, carried, names, found.group(2))
+                now, why = moved(given.root, carried, names, own, split, found.group(2))
                 if why:
                     undecided[why].append(f"{relative}:{number}")
                 if now:
