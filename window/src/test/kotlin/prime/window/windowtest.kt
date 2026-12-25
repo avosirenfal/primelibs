@@ -319,6 +319,74 @@ class WindowTest {
 	}
 
 	@Test
+	fun aKeyIsGivenToTheContentAsTheKeyBeforeItLeftIt_ComposedAgainThoughNoFrameCameBetween() {
+		assumeTrue(
+			System.getProperty("window.display") != null,
+			"needs a display: -Pwindow.display",
+		)
+
+		val heard = ArrayList<Pair<Int, Int>>()
+		var frames = 0
+
+		application("prime-test") {
+			// What a key changes, and what is made of it as the content is composed: as a text's owner gives the
+			// text back to what shows it.
+			var typed by remember { mutableStateOf(0) }
+			val focus = remember { FocusRequester() }
+
+			Window(
+				onCloseRequest = ::exitApplication,
+				title = "keys",
+				size = DpSize(300.dp, 200.dp),
+			) {
+				val composed = remember { intArrayOf(0) }
+
+				composed[0] = typed
+				Box(
+					Modifier
+						.fillMaxSize()
+						.focusRequester(focus)
+						.onKeyEvent {
+							heard += typed to composed[0]
+							typed++
+							true
+						}.focusable()
+						.drawBehind {
+							frames++
+							drawRect(Color.White)
+						},
+				)
+
+				LaunchedEffect(Unit) {
+					push(window, SDL_EVENT_WINDOW_FOCUS_GAINED)
+					focus.requestFocus()
+					delay(500)
+
+					val before = frames
+
+					// Three at once: all are in the queue before any is handled, and no frame is drawn between them.
+					repeat(3) {
+						push(window, SDL_EVENT_TEXT_INPUT) {
+							org.lwjgl.sdl.SDL_TextInputEvent
+								.ntext(it.address(), text("x"))
+						}
+					}
+					delay(300)
+					heard += -1 to frames - before
+					exitApplication()
+				}
+			}
+		}
+
+		// Each key found composed what the keys before it had changed.
+		assertEquals(
+			listOf(0 to 0, 1 to 1, 2 to 2),
+			heard.take(3),
+			"what each key found: $heard",
+		)
+	}
+
+	@Test
 	fun aWindowThatFailsIsToldOfAloneAndTheOthersGoOn() {
 		assumeTrue(
 			System.getProperty("window.display") != null,

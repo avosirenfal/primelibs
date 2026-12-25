@@ -23,7 +23,11 @@ import java.util.concurrent.CompletableFuture
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineExceptionHandler
 import org.lwjgl.sdl.SDLEvents.SDL_EVENT_CLIPBOARD_UPDATE
+import org.lwjgl.sdl.SDLEvents.SDL_EVENT_KEY_DOWN
+import org.lwjgl.sdl.SDLEvents.SDL_EVENT_KEY_UP
 import org.lwjgl.sdl.SDLEvents.SDL_EVENT_QUIT
+import org.lwjgl.sdl.SDLEvents.SDL_EVENT_TEXT_EDITING
+import org.lwjgl.sdl.SDLEvents.SDL_EVENT_TEXT_INPUT
 import org.lwjgl.sdl.SDLKeyboard.SDL_GetModState
 import org.lwjgl.sdl.SDLKeycode.SDL_KMOD_GUI
 import org.lwjgl.sdl.SDLMouse.SDL_DestroyCursor
@@ -257,10 +261,21 @@ internal class Application(
 					// What is queued now, before the next frame; what comes meanwhile, after it. Waiting for an event
 					// is not a stall, so the turn is over before it; what handling the events took is the next's.
 					turn?.done()
+
+					var handled = false
+
 					queue.take(if (waiting) 0 else IDLE_MILLIS) { event ->
 						val handling = Stalls.turn()
 
+						// A key is given to the content as the events before it left it. What handles a key may leave
+						// the rest to be composed (a text's owner making more of what was typed, and giving the text
+						// back): a key that came before the next frame would be given to what does not have it yet.
+						if (handled && event.type() in KEYS) {
+							composed()
+							handling?.did("composing between events")
+						}
 						handle(event)
+						handled = true
 						handling?.did("an event")
 						handling?.done()
 					}
@@ -296,6 +311,14 @@ internal class Application(
 		failure?.let { throw WindowsFailed(it) }
 	}
 
+	/** What the events handled since the last frame changed, composed: nothing is laid out or drawn, which the frame does. */
+	private fun composed() {
+		val now = System.nanoTime()
+
+		recomposer.performFrame(now)
+		open.values.toList().forEach { guarded(it) { window -> window.composed(now) } }
+	}
+
 	private fun handle(event: SDL_Event) {
 		when (event.type()) {
 			// The platform's own way of ending an application (a display that went away, macOS's Quit): closing the
@@ -325,6 +348,15 @@ internal class Application(
 	companion object {
 		/** How long the loop waits for an event before looking again at what it was asked to do meanwhile. */
 		private const val IDLE_MILLIS = 250
+
+		/** The events that are a key's: given to the content only once what came before them is composed. */
+		private val KEYS =
+			setOf(
+				SDL_EVENT_KEY_DOWN,
+				SDL_EVENT_KEY_UP,
+				SDL_EVENT_TEXT_INPUT,
+				SDL_EVENT_TEXT_EDITING,
+			)
 
 		/** The application running, of which there is one at a time ([Ui] has one thread); null where none is. */
 		var current: Application? by Published(null)

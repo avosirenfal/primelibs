@@ -60,7 +60,7 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 `checks` and `ktlint-rules` are not libraries: the first holds what is checked of all of them together, the second
 is the lint's house rules.
 
-## Three things these exist to make hard to get wrong
+## Four things these exist to make hard to get wrong
 
 **A letter typed composes one field.** A composable is skipped when what it is given equals what it was given
 last. That fails silently in two ways: a parameter the compiler cannot prove is a value is compared by identity,
@@ -91,6 +91,13 @@ nothing has it: a window just opened, or one whose focused button went away, hea
 was clicked. Each program had its own fix. `HearingKeys` now has the keyboard itself whenever nothing within it
 has (`Modifier.keyboardHome()`, for a window that reads its keys without `HearingKeys`), and `keys`' `HomeTest`
 presses a shortcut on a window nothing was ever focused in.
+
+**A key finds what the key before it left.** A window's content is composed once a frame, and two keys can come
+within one: the second was then given to content that had not yet been composed with what the first changed. A
+text's owner that makes more of what is typed (a new line indented) gives the text back as the content is
+composed, so a letter straight after Enter was typed into the text as it was before the indent, and came out in
+front of it. The loop now composes between a turn's events before it gives the content a key (`application.kt`),
+and `WindowTest` sends three keys at once to a window that counts what each finds.
 
 **Shared state is reached only with its lock.** `Guarded(state).guarded { … }` is the only way to the state it
 holds; there is no lock to forget. These are meant in place of `synchronized`, `@Synchronized` and hand-held

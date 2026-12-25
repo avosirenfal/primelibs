@@ -866,6 +866,16 @@ class NativeWindow internal constructor(
 		asked()
 	}
 
+	/**
+	 * The window's content composed again, where anything it reads has changed, and nothing laid out or drawn: done
+	 * between two events of one turn, so that the second is given to the content as the first left it. The frame
+	 * follows as it would have.
+	 */
+	internal fun composed(nanos: Long) {
+		if ((life as? Life.Sound)?.drawn == true)
+			recomposer.performFrame(nanos)
+	}
+
 	/** Another frame asked for, where what the last left wants one: more to compose, lay out or draw. */
 	private fun asked() {
 		if (scene.hasPendingDraw || scene.hasPendingMeasureOrLayout ||
