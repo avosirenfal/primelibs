@@ -120,6 +120,17 @@ It is on by default, on every way a window is drawn (OpenGL, the CPU, Wayland's 
 `-Dprime.window.ahead=off` or `PRIME_AHEAD=off` turns it off; `check` leaves it on and says on stderr whenever
 the frame that follows draws the place otherwise than it was drawn ahead.
 
+## Fonts
+
+Monospace text is drawn in the system's own monospace family where it names one (`systemMonospace`: what a Linux
+desktop's font settings call `monospace`). Compose's `FontFamily.Monospace` is a list of three fonts by name, and
+on a system with none of them draws in the default font, which is not monospace.
+
+Compose's text on the desktop passes no font features to the shaper (`fontFeatureSettings` is read by nothing).
+`featuredFamily(name, FontFeatures)` turns a family's features on and off all the same (ligatures, a slashed zero,
+a stylistic set) by naming them anew in the font's own tables as it is loaded; `fontfeatures.kt` says what that can
+and cannot do.
+
 ## Using them from a program
 
 A program takes this repository as an input of its flake, and its Gradle builds the libraries from source

@@ -89,11 +89,13 @@ class TypographyTest {
 			usual.content.mono.lineHeightStyle
 				?.trim,
 		)
-		assertEquals(FontFamily.Monospace, usual.content.written.fontFamily)
-		assertNotEquals(FontFamily.Monospace, chosen.content.written.fontFamily)
+		// The system's own monospace, where it names one that is; Compose's list of them, where it does not.
+		assertEquals(Monospace, usual.content.written.fontFamily)
+		assertEquals(systemMonospace == null, Monospace == FontFamily.Monospace)
+		assertNotEquals(Monospace, chosen.content.written.fontFamily)
 		assertEquals(chosen.content.body.fontFamily, chosen.content.written.fontFamily)
 		// A command's words are set as they are typed, whatever is chosen; and the other parts are as they were.
-		assertEquals(FontFamily.Monospace, chosen.content.mono.fontFamily)
+		assertEquals(Monospace, chosen.content.mono.fontFamily)
 		assertEquals(usual.general, chosen.general)
 	}
 

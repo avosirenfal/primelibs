@@ -271,7 +271,7 @@ data class Type(
 					fontFamily = family,
 				)
 
-			val mono = style(0.93f, palette.text).copy(fontFamily = FontFamily.Monospace)
+			val mono = style(0.93f, palette.text).copy(fontFamily = Monospace)
 
 			return Type(
 				body = style(1f, palette.text),
@@ -284,7 +284,7 @@ data class Type(
 				mono = mono,
 				written =
 					mono.copy(
-						fontFamily = family ?: FontFamily.Monospace,
+						fontFamily = family ?: Monospace,
 						lineHeightStyle =
 							LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 					),
@@ -309,23 +309,44 @@ data class Types(
 
 			return Types(of(TextPart.General), of(TextPart.Content), of(TextPart.Menus))
 		}
-
-		/** [name]'s family as the system has it, in the weights the program draws in; the default's, where null. */
-		@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-		private fun familyOf(name: String?): FontFamily? =
-			name?.let { family ->
-				FontFamily(
-					listOf(
-						FontWeight.Normal,
-						FontWeight.Medium,
-						FontWeight.SemiBold,
-						FontWeight.Bold,
-					).map {
-						SystemFont(family, it)
-					},
-				)
-			}
 	}
+}
+
+/** [name]'s family as the system has it, in the weights the program draws in; the default's, where null. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun familyOf(name: String?): FontFamily? =
+	name?.let { family ->
+		FontFamily(
+			listOf(
+				FontWeight.Normal,
+				FontWeight.Medium,
+				FontWeight.SemiBold,
+				FontWeight.Bold,
+			).map {
+				SystemFont(family, it)
+			},
+		)
+	}
+
+/**
+ * The family the system itself draws monospace text in, by name: what a Linux desktop's font settings call
+ * `monospace`. Null where the system answers that name with nothing, or with a font that is not fixed in pitch (as
+ * it does where the name means nothing to it).
+ */
+val systemMonospace: String? by lazy {
+	org.jetbrains.skia.FontMgr.default
+		.matchFamilyStyle("monospace", org.jetbrains.skia.FontStyle.NORMAL)
+		?.use { found -> found.familyName.takeIf { found.isFixedPitch && it.isNotBlank() } }
+}
+
+/**
+ * The family monospace text is drawn in: the system's own choice, where it has one. Compose's `FontFamily.Monospace`
+ * is a short list of fonts by name (Noto Sans Mono, DejaVu Sans Mono, Consolas), and on a system with none of them
+ * it draws in the default font, which is not monospace at all.
+ */
+internal val Monospace: FontFamily by lazy {
+	familyOf(systemMonospace)
+		?: FontFamily.Monospace
 }
 
 /** The families of fonts the system has, by name, in order. */

@@ -126,6 +126,11 @@ data class EditorOptions(
 	val tabWidth: Int = 4,
 	/** Whether the line the caret is in has a faint band behind it. */
 	val currentLine: Boolean = false,
+	/**
+	 * Whether room is kept beside the lines for their marks while no line has one: where marks come and go as the
+	 * text is typed (what was changed since it was saved), the text does not move aside for the first of them.
+	 */
+	val markRoom: Boolean = false,
 )
 
 /** What the user did in the editor, for its caller to act on. */
@@ -360,7 +365,9 @@ fun Editor(
 	var focused by remember { mutableStateOf(false) }
 	val shown = focused && enabled && LocalWindowInfo.current.isWindowFocused
 	// Whether there are marks beside any lines: looked for once for each set of decorations given.
-	val marked = remember(decorations) { decorations.marks(0, EVERY_LINE).isNotEmpty() }
+	val marked =
+		remember(decorations) { decorations.marks(0, EVERY_LINE).isNotEmpty() } ||
+			options.markRoom
 
 	editing.onEvent = onEvent
 	editing.time = LocalEditorTime.current

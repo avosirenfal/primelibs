@@ -3,7 +3,11 @@ package prime.editor
 import androidx.compose.ui.graphics.Color
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.decoration.Decorations
+import prime.decoration.Edit
+import prime.decoration.LineMark
 import prime.decoration.Look
 import prime.decoration.Styled
 import prime.decoration.decorations
@@ -117,6 +121,30 @@ class SightTest {
 			// And then for none: the line is three rows, and the line under it is elsewhere.
 			assertNull(changed { type(" wordy") })
 		}
+
+	@Test
+	fun roomKeptForMarksIsThereBeforeAnyLineHasOne_AndTheTextDoesNotMoveForTheFirst() {
+		val marked = decorations(Rope.of(lines), marks = listOf(LineMark(1, 2, Edit.Modified)))
+
+		for (numbers in listOf(true, false)) {
+			fun origin(room: Boolean, onto: Decorations): Float {
+				var found = 0f
+
+				staged(Stage(lines, EditorOptions(lineNumbers = numbers, markRoom = room), onto)) {
+					found = origin()
+				}
+
+				return found
+			}
+
+			val kept = origin(true, Decorations.None)
+
+			// As far in as where a line has a mark, with room kept or without; and further in than with neither.
+			assertEquals(kept, origin(true, marked))
+			assertEquals(kept, origin(false, marked))
+			assertTrue(origin(false, Decorations.None) < kept, "numbers $numbers")
+		}
+	}
 
 	@Test
 	fun whatIsPaintedBehindALaterLineIsTheSameAfterTextBeforeItChanged() {
