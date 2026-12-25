@@ -166,4 +166,36 @@ class DecorationsTest {
 		assertSame(current, current.through(steps))
 		assertSame(any, any.through(emptyList()))
 	}
+
+	@Test
+	fun whatIsOfTheLastTextIsCarriedNowhere_ThoughAnEarlierTextWasTheSame() {
+		val whole = Rope.of("one two")
+		val none = whole.replaced(0, whole.length, "")
+		// All of it cut, and put back: the text is what it was at first, and is another text.
+		val back = none.replaced(0, 0, "one two")
+
+		val steps =
+			listOf(
+				Step(whole, Change(0, whole.length, ""), none),
+				Step(none, Change(0, 0, "one two"), back),
+			)
+
+		val look = Look(color = Color.Red)
+		// Made for what was put back, by whoever read it: of a text that is the same and not the very one.
+		val current = decorations(Rope.of("one two"), styled = listOf(Styled(0, 3, look)))
+
+		assertSame(current, current.through(steps))
+		assertEquals(
+			listOf(Styled(0, 3, look)),
+			(current + current).through(steps).styled(0, 3).distinct(),
+		)
+		// What was made for the first text, before it was cut, has nothing left to be of.
+		assertEquals(
+			emptyList<Styled>(),
+			decorations(
+				whole,
+				styled = listOf(Styled(0, 3, look)),
+			).through(steps.take(1)).styled(0, 7),
+		)
+	}
 }

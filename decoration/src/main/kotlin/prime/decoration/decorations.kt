@@ -406,6 +406,10 @@ fun Decorations.through(steps: List<Step>): Decorations =
 		is Layered -> under.through(steps) + over.through(steps)
 		else ->
 			steps
+				// Of the text the steps end at, they are carried nowhere: though that text be what an earlier one
+				// was too, as all of a text is when it is cut and put back.
+				.takeIf { it.lastOrNull()?.after != of }
+				.orEmpty()
 				.indexOfLast { it.before == of }
 				.takeIf { it >= 0 }
 				?.let { steps.subList(it, steps.size) }
