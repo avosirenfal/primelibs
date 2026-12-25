@@ -41,7 +41,7 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 | --- | --- | --- |
 | `window` | Compose in SDL3 windows through LWJGL: GPU-drawn (OpenGL, with a CPU fallback), native on Wayland (fractional scale, layer-shell overlays, the Wayland clipboard and drags), X11 and macOS; file, folder and save dialogs (the XDG portal on Linux, the system's own elsewhere); "draw over other applications" windows (`WindowRole.Overlay`). | `concurrent`, `ffi`, `macos`, `values` |
 | `appearance` | Whether the desktop is light or dark, followed as the user changes it: the XDG portal on Linux, AppKit on macOS. | `dbus`, `macos`, `platform` |
-| `gpu` | Whatever a program draws with OpenGL, shown in a Compose window: a context of the program's own on its own thread (`Gpu`), a drawing that is plain LWJGL calls (`GpuDrawing<Look>`), and `GpuView`, which shows the drawing's picture of a look and draws it again when the look or the size changes. | `values` |
+| `gpu` | Whatever a program draws with OpenGL, shown in a Compose window: a context of the program's own on its own thread (`Gpu`), a drawing that is plain LWJGL calls into what it is given (`GpuDrawing<Look>`, `GpuTarget`), and `GpuView`, which shows the drawing's picture of a look and draws it again when the look or the size changes. | `values` |
 
 ### What is drawn in a window
 

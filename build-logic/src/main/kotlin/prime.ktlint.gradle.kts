@@ -47,8 +47,12 @@ dependencies {
 	)
 }
 
-/** ktlint's patterns, relative to the root; the lint task's inputs are the same files. */
-val ktlintPatterns = listOf("**/src/**/*.kt", "**/*.kts", "!**/build/**")
+/**
+ * ktlint's patterns, relative to the root; the lint task's inputs are the same files. A program's copy of the
+ * libraries (`.primelibs`, which its development shell makes in its checkout) is theirs to lint, not the program's.
+ */
+val ktlintPatterns =
+	listOf("**/src/**/*.kt", "**/*.kts", "!**/build/**", "!.primelibs/**")
 
 val lintedSources =
 	fileTree(layout.projectDirectory) {
@@ -63,7 +67,7 @@ val lintedSources =
 val editorConfigs =
 	fileTree(layout.projectDirectory) {
 		include("**/.editorconfig")
-		exclude("**/build/**", ".git/**", "**/.gradle/**")
+		exclude("**/build/**", ".git/**", "**/.gradle/**", ".primelibs/**")
 	}
 
 val toolchainJdk = JavaLanguageVersion.of(libs.version("jdk"))

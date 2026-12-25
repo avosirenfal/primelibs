@@ -15,6 +15,10 @@ The libraries are an input of the program's flake, built from source by the prog
 (`primelibs.lib.shellHook` for a shell, `primelibs.lib.checkout` for a package), and the `settings.gradle.kts`
 that includes the build `$PRIMELIBS` names. A module then says `implementation("dev.primelibs:ui")`.
 
+`tools/migrate.py PROGRAM --root <package> --carried <modules> --apply` writes a program's imports of the
+copies it carried as the libraries that declare those names now, and lists what is left for a person: a name
+no library declares, one that two do, and a carried package named in full outside an import.
+
 This was tried with a small program outside this repository, each way a program is built:
 
 - in its development shell, where it compiled against `concurrent`, `ui`, `keys`, `stored` and `platform` and
@@ -180,53 +184,65 @@ Particular to llm-frontend:
 
 ## fabricator
 
-| Module | Becomes |
+Done (fabricator's `claude/youthful-bardeen-6u8o57`).
+
+| Module | Became |
 | --- | --- |
-| `ffi`, `parsing`, `platform`, `macos`, `dbus`, `concurrent`, `window`, `appearance`, `keys`, `settings`, `ui` | Deleted whole. |
-| `shared` | Deleted whole (`frecency.kt` is unused here). |
+| `ffi`, `parsing`, `platform`, `macos`, `dbus`, `concurrent`, `window`, `appearance`, `keys`, `settings`, `ui`, `shared`, `ktlint-rules`, `build-logic`, the version catalog | Deleted whole. |
 | `preview` | Stays, on `gpu`: see below. |
+
+What fabricator's own `ui` had gained since it was copied (a tip for a segment, four glyphs, a modal that can be
+moved and left undimmed, a ticked menu item) is in `ui` here.
 
 fabricator's voxel preview is its own and is not in these libraries. What was general in it is `gpu`, and the
 preview is a smaller thing built on that:
 
-- `preview.kt` opens a hidden SDL window, makes an OpenGL 3.3 context on a thread of its own, and puts SDL's
-  attributes and the current context back. That is `Gpu.open { … }`. `Preview` becomes a
-  `GpuDrawing<Look>`: its shaders and meshes made in its constructor, `draw(look, width, height)` its painting,
-  `close()` what it deletes.
-- `gl.kt`'s render target (`GlTarget`, `GlDepths`) and `painter.kt`'s `read` (pixels read back, flipped, as
-  ARGB) are done by `gpu`: a drawing draws into what is already bound, with a depth and a stencil, and is not
-  told about reading back. Pass `samples = 4` to `Gpu.open` for smoothed edges.
-- `app/main.kt`'s `remember { Preview.open() }` with its `DisposableEffect` is `rememberGpu { Preview(…) }`.
-- `app/stage.kt`'s `LaunchedEffect` that renders, converts and keeps a picture, and its `Canvas`, are
-  `GpuView(gpu, look, modifier) { why -> … }`; `app/pictures.kt`'s `bitmapOf` is `Frame.image()`. The view
-  draws again when the look or its size is another value, so `Look` has to be a value (a data class of camera,
-  scene and skin), and a look asked for while one is drawing replaces any waiting.
-- The preview's test never ran its GPU half: it reads the system property `preview.display`, which nothing
-  set. `prime.lwjgl` sets `<module>.display` when Gradle is given `-P<module>.display`.
+- `preview.kt` opened a hidden SDL window, made an OpenGL 3.3 context on a thread of its own, and put SDL's
+  attributes and the current context back. That is `Gpu.open("preview") { Painter() }`, and `Preview` is a few
+  lines over it: `render(look)` is `gpu.render(look, look.width, look.height)`, kept with the look as a `Shot`,
+  which is what answers "which texel is under this pixel".
+- `Painter` is a `GpuDrawing<Look>`: its shaders and meshes made in its constructor, `draw(look, into)` its
+  painting, `close()` what it deletes. It draws through pictures of its own (depth, normals, occlusion, shadows)
+  and binds what it was given (`into.bind()`) for its last pass. The target it kept to be read from, and the
+  reading back and flipping of pixels, are `gpu`'s.
+- The app keeps asking `Preview` for shots and drawing them itself (`stage.kt`), since a shot is more than its
+  picture. A program that only shows what it draws uses `rememberGpu` and `GpuView` and has none of that.
+- The preview's test never ran its GPU half: it read the system property `preview.display`, which nothing
+  set. `prime.lwjgl` sets `<module>.display` when Gradle is given `-P<module>.display`, and it runs now.
+- The window's file dialogs are `chooseFolder`, `chooseFile` and `chooseSaveFile` answering a `Choice<Path>`;
+  the one function the editor is given for all three (`Choosable`) is fabricator's own.
+- `Stability(listOf("fabricator.", "prime.")).check()` finds 19 of fabricator's own composables given something
+  that is not a value (lists that are not persistent, `ImageBitmap`, `Preview`, `Renderer`) and none of the
+  libraries'. The test is not in fabricator yet: those are changes to its own views.
 
 ## xira
 
-xira's copies are the oldest, so it changes most.
+Done (xira's `claude/youthful-bardeen-6u8o57`). xira's copies were the oldest, so it changed most.
 
-| Module | Becomes |
+| Module | Became |
 | --- | --- |
-| `ffi`, `cli`, `macos`, `dbus`, `concurrent`, `memory`, `window` | Deleted whole. |
-| `shared` | Deleted whole: `guarded.kt` is `concurrent`, `scrolling.kt` is `ui`. |
-| `ui` | Deleted but for `zoom.kt`'s `Zoomed` and what is the workbench's own. |
+| `ffi`, `cli`, `macos`, `dbus`, `concurrent`, `memory`, `window`, `shared`, `ui`, `ktlint-rules`, `build-logic`, the version catalog | Deleted whole. |
 
 Particular to xira:
 
-- The parts only xira had are in `ui` now: `ActionMenuPanel` and `ActionMenuLayer`, `ChoiceList`,
-  `NavigationFrame` with `ApplyFoot`, `SplitPane`, `ResultList`, `Hovering`, `FailedView`, `KeyHint`, and
-  ANSI-coloured text. Their list parameters are `PersistentList`s.
-- `ui/chords.kt` is `keys`' `Chord`; `KeyHint(label, chord)` and `capsOf(chord)` are in `settings`, which
-  knows both. `ui`'s `KeyHint(label, caps)` takes the caps as text.
-- `ui/appearance.kt` (the desktop's light or dark from the portal, `rememberSystemDark`) is `appearance`,
-  which also answers on macOS.
-- `zoom.kt`: `Zooming` is in `settings`, `zoomedByWheel` and `TextStyle.times` in `ui`. `Zoomed` and the
-  window steps are not here, and stay until a second program wants them.
-- xira has no stability check and no `prime.values` convention today; taking `prime.compose-stability` and the
-  one-line test will report what its own composables are given.
+- Its carried modules kept the packages they were copied under (`prism.window`, `prism.cli`, `concurrent`,
+  `memory`), so its imports were moved from four roots.
+- The components' list parameters are `PersistentList`s: what the workbench hands them is made one where it is
+  handed over (`Screen.entries.toPersistentList()`, `persistentListOf(Act(…))`).
+- `UiTheme` is `PrimeTheme`; `Typography`'s `listing` is `content`.
+- The palette's file-type colours stayed with prism. The workbench had borrowed three of them for meanings of
+  its own (a living language, a worn name, a foreign one) and has them as its own now
+  (`workbench/view/hues.kt`), with the room its tables' columns keep.
+- The steps a window is zoomed through are `settings`' `Look.SCALES`.
+- The workbench's root took the keyboard back by hand when nothing had it; that is `Modifier.keyboardHome()`.
+- `rememberSystemDark` is a few lines in the app over `appearance`'s `desktopColorScheme()`, which also answers
+  on macOS.
+- The window shown when the workbench's own fails was `ui`'s `DialogWindow`; it is `settings`'
+  `SettingsWindow`, which is the same window.
+- `synchronized(writing)` around the session's file is a `Guarded`.
+- `linguistics/history/digest.kt` lists the packages whose classes a world is made of: `memory.` there is
+  `prime.memory.`.
+- xira has no stability check today; taking the one-line test will report what its own composables are given.
 - The language tree stays xira's.
 
 ## kotlin-engine-test
