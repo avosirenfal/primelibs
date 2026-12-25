@@ -204,6 +204,13 @@ chords, the keys' names, `KeyGroup`, `Bindable` and `Bindings`: they are `keys`.
 command line over the preferences'), and the palette of a `Tone`. The tests of the rule and of following it moved
 here with it (`appearance`'s `ThemeTest`); prism keeps the one that draws a picker in the palette followed.
 
+**Done: the preferences' file.** `preferences/store.kt` keeps prism's names (`PreferenceStore`,
+`MemoryPreferences`, `PreferenceFormat`, `PreferenceFile`) and loses what they did: the format is `stored`'s
+`JsonFormat` that shows every key, given how what older versions wrote reads now (`typography.listing`), and the file
+is opened by the format (`JsonFormat.open`), which writes it whole where it leaves anything out. Both came to
+`stored` from here: a format had nowhere to say what an older version wrote, and making the file whole was
+`settings`' alone.
+
 **To do: the preferences window, and how its window hears keys.** What is left is not the libraries' under another
 name: each was made general by way of llm-frontend, and prism's has since grown what only it needs.
 
@@ -211,7 +218,6 @@ name: each was made general by way of llm-frontend, and prism's has since grown 
 | --- | --- | --- |
 | `browser/bind.kt`, `explorer/bindingspage.kt` | `settings`: `BindLayer(action, bindings)`, `BindingsPage` | prism's bind a key to an action, a pin or a drive, and say which windows hear it and what it overrides there (`Keymap`, `Clash`). The library's bind an action of one set. Moving means giving the library's page what it shows beside a key as a parameter. |
 | `explorer/settings.kt`, `settingsframe.kt`, `settingsview.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages | prism's tabs and pages would be pages given to the library's frame; `settingsframe.kt` asks its root for the keyboard by hand, which the library's `keyboardHome` does. |
-| `preferences/store.kt` | `settings`: `PreferenceFile.open(format, file)`, `JsonFormat` | prism's format reads what older versions wrote (`typography.listing`); the library's has nowhere to say so yet. |
 | `browser/view.kt`, `host.kt` | `keys`: `HearingKeys(bindings, modal, focus, onAction)`, `heardAs`, `typedIn` | prism's view reads its keys part by part and puts the keyboard where it belongs itself (the listing, the name to save under). `HearingKeys` would replace that with one place that is told where the keyboard is. |
 
 `tools/migrate.py --split` and `--unresolved` are for this: an import of a name prism still declares is left

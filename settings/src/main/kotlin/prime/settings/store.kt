@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonElement
 import prime.platform.OwnFolders
 import prime.stored.JsonFormat
 import prime.stored.Stored
@@ -26,33 +27,17 @@ import prime.stored.Stored
 class PreferenceFormat<P>(
 	serializer: KSerializer<P>,
 	none: P,
-) : JsonFormat<P>(serializer, none, SHOWN)
+	/** How what an older version of the program wrote reads now, where it wrote it otherwise ([JsonFormat]). */
+	current: ((JsonElement) -> JsonElement)? = null,
+) : JsonFormat<P>(serializer, none, SHOWN, current)
 
 /** The preferences' file. */
 object PreferenceFile {
 	/**
 	 * The preferences in [file], as [format] reads them, held, and kept there as they change. Where the file is not
-	 * there yet, or leaves out a setting ([PreferenceFormat.lacksAny]), it is written now, every setting in it,
-	 * defaults too: so that what can be set is there to be seen and changed by hand from the first. A file that cannot
-	 * be read is left as it is until something is changed, and one that cannot be written is only held.
+	 * there yet, or leaves out a setting, it is written now, every setting in it, defaults too ([JsonFormat.open]).
 	 */
-	fun <P> open(format: PreferenceFormat<P>, file: Path): Stored<P> =
-		Stored.of(file, format).also { store ->
-			val complete =
-				store.problem != null ||
-					try {
-						Files.exists(file) && !format.lacksAny(Files.readAllBytes(file))
-					} catch (unread: IOException) {
-						true
-					}
-
-			if (!complete)
-				try {
-					store.update { this }
-				} catch (unwritten: IOException) {
-					// Held, and written with the first change, where it can be by then.
-				}
-		}
+	fun <P> open(format: PreferenceFormat<P>, file: Path): Stored<P> = format.open(file)
 
 	/**
 	 * `preferences.json` in a program's folder for what the user sets ([OwnFolders.config]):
