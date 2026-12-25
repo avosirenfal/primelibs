@@ -1,8 +1,8 @@
 # primelibs
 
 The parts that prism, llm-frontend, fabricator, xira and kotlin-engine-test each carried a copy of, kept once.
-Every folder here is a library of its own: it has its own build script, says what it stands on, and is published
-under its own name (`dev.primelibs:<library>`). They share a repository, a version catalog and a set of build
+Every folder here is a library of its own: it has its own build script, says what it stands on, and is asked
+for by its own name (`dev.primelibs:<library>`). They share a repository, a version catalog and a set of build
 conventions, and nothing else.
 
 [docs/migration.md](docs/migration.md) says, program by program, what each replaces with these and what changes
@@ -98,24 +98,55 @@ locks.
 
 ## Using them from a program
 
-The libraries are built from source beside the program (a composite build). In the program's
-`settings.gradle.kts`:
+A program takes this repository as an input of its flake, and its Gradle builds the libraries from source
+beside its own modules. Nothing is published: the program's `flake.lock` says which revision it is built with.
+
+In the program's `flake.nix`:
+
+```nix
+inputs.primelibs = {
+  url = "github:avosirenfal/primelibs";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+Gradle writes beside what it builds, and the store is not written to, so the libraries are built in a copy of
+the pinned source. The flake makes the copy and names it in `$PRIMELIBS`:
+
+```nix
+# A development shell, and `nix run` from a checkout: the copy is .primelibs at the top of the checkout
+# (add it to .gitignore), made again when the pin is another.
+devShells.default = pkgs.mkShell {
+  inherit (primelibs.lib) shellHook;
+  LD_LIBRARY_PATH = primelibs.lib.libraryPath pkgs;   # what the windows load by name, in one place
+  # …
+};
+
+# A package built in the sandbox: the copy is beside the program's own source.
+postUnpack = primelibs.lib.checkout { into = "$NIX_BUILD_TOP/primelibs"; };
+```
+
+The program's `settings.gradle.kts` includes the build `$PRIMELIBS` names, or a checkout beside its own where
+there is no Nix:
 
 ```kotlin
 pluginManagement {
-    // Optional: the conventions these are built with (prime.kotlin-jvm, prime.compose, prime.lwjgl, prime.ktlint).
-    includeBuild("../primelibs/build-logic")
+    // The conventions these are built with (prime.kotlin-jvm, prime.compose, prime.lwjgl, prime.ktlint). This
+    // block is read before the rest of the script and sees nothing of it, so where the libraries are is said twice.
+    includeBuild(providers.environmentVariable("PRIMELIBS").getOrElse("../primelibs") + "/build-logic")
 }
+
+val primelibs = providers.environmentVariable("PRIMELIBS").getOrElse("../primelibs")
 
 dependencyResolutionManagement {
     // The same versions of Kotlin's libraries, Compose and LWJGL as the libraries are built with.
-    versionCatalogs { create("libs") { from(files("../primelibs/gradle/libs.versions.toml")) } }
+    versionCatalogs { create("libs") { from(files("$primelibs/gradle/libs.versions.toml")) } }
 }
 
-includeBuild("../primelibs")
+includeBuild(primelibs)
 ```
 
-and in a module:
+and a module asks for a library by name:
 
 ```kotlin
 plugins { id("prime.compose") }
@@ -128,8 +159,12 @@ dependencies {
 }
 ```
 
-`./gradlew publishToMavenLocal` publishes them as `dev.primelibs:<library>:0.1.0` instead, for a build that
-cannot include another.
+To build a program against a checkout of the libraries that is being worked on, in place of the pin, enter its
+shell with `PRIMELIBS` already set (`PRIMELIBS=~/src/primelibs nix develop`): the shell leaves it alone. To move
+the pin, `nix flake update primelibs`.
+
+A package that locks what Gradle fetches (nixpkgs' `gradle.fetchDeps`, as prism's does) locks what the
+libraries fetch with it, since they are one build: write the lock again after moving the pin.
 
 ## Building and testing
 
@@ -137,7 +172,8 @@ cannot include another.
 ./gradlew build
 ```
 
-builds everything and runs every test that needs no display. The tests that open real windows or an OpenGL
+builds everything and runs every test that needs no display (`nix develop` first, where there is Nix: the
+shell has the JDK, the libraries the windows load, a clang for the eBPF tests and `xvfb-run`). The tests that open real windows or an OpenGL
 context are run with a display, which `xvfb-run` provides where there is none:
 
 ```bash

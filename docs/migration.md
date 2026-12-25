@@ -10,25 +10,29 @@ Read "For every program" first; the sections after it only add what is particula
 
 ### The build
 
-In the program's `settings.gradle.kts`:
+The libraries are an input of the program's flake, built from source by the program's own Gradle. README.md,
+"Using them from a program", has the three pieces in full: the input, the copy the flake makes of it
+(`primelibs.lib.shellHook` for a shell, `primelibs.lib.checkout` for a package), and the `settings.gradle.kts`
+that includes the build `$PRIMELIBS` names. A module then says `implementation("dev.primelibs:ui")`.
 
-```kotlin
-pluginManagement {
-    includeBuild("../primelibs/build-logic")   // prime.kotlin-jvm, prime.compose, prime.lwjgl, prime.ktlint, …
-}
+This was tried with a small program outside this repository, each way a program is built:
 
-dependencyResolutionManagement {
-    versionCatalogs { create("libs") { from(files("../primelibs/gradle/libs.versions.toml")) } }
-}
+- in its development shell, where it compiled against `concurrent`, `ui`, `keys`, `stored` and `platform` and
+  ran `Stability` from `values`' test fixtures over itself and the libraries;
+- as a package in Nix's sandbox, offline, from a lock of what Gradle fetches (`gradle.fetchDeps`) that was
+  written for the program and the libraries together;
+- from a `nix run` script, where the hook passes the shell check such scripts are held to.
 
-includeBuild("../primelibs")
-```
+What each program changes in its flake:
 
-A module then says `implementation("dev.primelibs:ui")`, and Gradle builds that library from its source. This
-was tried with a program outside this repository: it compiled against `concurrent`, `ui`, `keys`, `stored` and
-`platform`, and ran `Stability` from `values`' test fixtures over itself and the libraries.
+| Program | Change |
+| --- | --- |
+| all five | The input, with `inputs.nixpkgs.follows = "nixpkgs"`; `shellHook = primelibs.lib.shellHook` in the development shell; `.primelibs/` in `.gitignore`. |
+| llm-frontend, fabricator, xira | Their own `runtimeLibs` and `libraryPath` are copies of one list: `primelibs.lib.libraryPath pkgs` in their place. Their `nix run` scripts run Gradle in the checkout, so the script's text begins with `${primelibs.lib.shellHook}`. |
+| prism | `nix/package.nix` and `nix/package-darwin.nix` are given `primelibs` (from `flake.nix`'s `callPackage`, and the overlay's), and say `postUnpack = primelibs.lib.checkout { into = "$NIX_BUILD_TOP/primelibs"; };`. `package.nix`'s `runtimeLibs` is `primelibs.lib.runtimeLibs pkgs`. `nix/deps.json` and `nix/deps-darwin.json` are written again (`nix build .#prism.mitmCache.updateScript`, as `package.nix` says), on Linux and on a Mac. `PRISM_CLANG` there is `PRIME_CLANG`. |
+| kotlin-engine-test | Its nixpkgs pin is older than the other four's; with `follows` the libraries take it. Nothing of the libraries it uses (`concurrent`, `stored`) loads anything by name. |
 
-Three things follow from that, and each program has to decide them once:
+Two more things follow from one build including another, and each program decides them once:
 
 - **Its own `build-logic`.** Each program has conventions named after itself (`prism.kotlin-jvm`,
   `frontend.compose`, `fabricator.lwjgl`, `xira.ktlint`, `voxel.kotlin-jvm`) that are copies of these. A program
@@ -36,13 +40,8 @@ Three things follow from that, and each program has to decide them once:
   `voxel.framegraph` and `voxel.vector`). The programs' own `ktlint-rules` modules and `compose-stability.conf`
   go with them: `prime.ktlint` brings the rules, `prime.compose-stability` the configuration.
 - **Versions.** The libraries are built with JDK 25, Kotlin 2.4.20, Compose 1.13.0-beta02 and LWJGL 3.4.3. A
-  program that takes the catalog as above has the same; one that keeps its own catalog must keep it in step, or
-  Gradle resolves two versions of Compose to the newer and the older code is not tested against it.
-- **Nix.** prism builds under Nix from a lock of every artifact Gradle fetches (`nix/deps.json`,
-  `nix/deps-darwin.json`), and the other four have flakes. A composite build needs primelibs' source at build
-  time (a flake input) and the lock regenerated to cover what the libraries fetch. This is not done, and is the
-  one open decision here: a flake input pinning this repository, or the libraries published to a Maven
-  repository the lock can name.
+  program that takes the catalog from `$PRIMELIBS` has the same; one that keeps its own catalog must keep it in
+  step, or Gradle resolves two versions of Compose to the newer and the older code is not tested against it.
 
 ### Names
 
@@ -154,8 +153,8 @@ Particular to prism:
 - Its own formats (`browser/recents.kt`, `browser/savetypes.kt`) are not JSON and stay as they are, on
   `prime.stored.Format`. `launcher/launches.kt` wraps one format in another by hand, which is
   `uses.mapped(::Launches) { it.kept }`.
-- `prism.clang` and `PRISM_CLANG` are `prime.clang` and `PRIME_CLANG` (prism's `build.md` and Nix packages
-  name them).
+- `prism.clang` and `PRISM_CLANG` are `prime.clang` and `PRIME_CLANG` (prism's `README.md`, `flake.nix`,
+  `nix/package.nix` and the watcher's build script name them).
 - `browser/host.kt` has prism's own `HearingKeys(session, preferences)`, which knows prism's session. The
   library's is the general one under it: `HearingKeys(bindings, onAction = { action, chord -> … })`. prism's
   becomes a few lines that call it, or goes.
