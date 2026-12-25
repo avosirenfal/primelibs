@@ -30,6 +30,7 @@ import prime.ui.LINES_A_NOTCH
 import prime.ui.LocalPalette
 import prime.ui.LocalScrollSpeed
 import prime.ui.LocalType
+import prime.values.Handle
 
 /*
  * An area that is panned and zoomed: whatever is drawn in it is drawn in its own units (the world's), and looked at
@@ -38,7 +39,11 @@ import prime.ui.LocalType
  * (a document's, a place's in a history) has nothing to keep in step.
  */
 
-/** Which chords, held, move what is in an area with the pointer: as the user has bound them, where its owner says. */
+/**
+ * Which chords, held, move what is in an area with the pointer: as the user has bound them, where its owner says. It
+ * is the same one for as long as the bindings are: one made anew is taken for another.
+ */
+@Handle
 fun interface PanChords {
 	/** Whether holding [chord] and moving the pointer pans. */
 	fun pans(chord: Chord): Boolean

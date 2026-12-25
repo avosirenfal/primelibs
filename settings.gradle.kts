@@ -70,5 +70,7 @@ include(
 	":viewport",
 	":treeview",
 	":voxelpreview",
+	// What is checked of all of them together, and the rules of the lint: neither is a library.
+	":checks",
 	":ktlint-rules",
 )

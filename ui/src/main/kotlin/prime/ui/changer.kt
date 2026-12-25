@@ -21,6 +21,12 @@ import kotlinx.collections.immutable.PersistentList
  * name as one of its properties would be what a bare name meant, silently, and the change would be made of what the
  * local held when it was composed. So too a part is named by its property (`Settings::aliasing`), which nothing can
  * stand in for.
+ *
+ * A control takes a plain value and a function to tell of another (`onText`, `onChange`, `onChoose`). What it is
+ * handed, by a part that has a Changer, is the Changer's own [Changer.set], or a function that asks the Changer for
+ * a change (`{ change { it.without(row) } }`): never one that holds the value it was composed with. A form of a
+ * hundred fields wired so composes one field for a letter typed (recompositiontest.kt holds it to that, and shows
+ * what the other way costs).
  */
 
 /**
@@ -34,6 +40,13 @@ class Changer<T> internal constructor(
 ) {
 	/** The value made what [change] makes of it, as it is now. */
 	operator fun invoke(change: (T) -> T) = changing(change)
+
+	/**
+	 * The value made the one given, whatever it was: what a control that says what its value would be is handed
+	 * (`Field(name, change.set)`, `Switch(on, onChange = change.set)`). The same function for as long as this is, so
+	 * the control handed it is composed again only when what it shows is another value.
+	 */
+	val set: (T) -> Unit = { value -> changing { value } }
 
 	/** What changes what [read] makes of this one's value, which [write] puts back into it. */
 	internal fun <P> part(read: (T) -> P, write: (T, P) -> T): Changer<P> =

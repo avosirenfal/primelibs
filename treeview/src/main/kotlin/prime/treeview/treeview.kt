@@ -81,6 +81,10 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import prime.values.Handle
+import kotlinx.collections.immutable.toPersistentSet
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.PersistentSet
 
 /*
  * The tree, drawn: one canvas that shows as much of a laid out forest (layout.kt) as a viewport (viewport.kt) has in
@@ -200,7 +204,11 @@ enum class TreeDrag {
 	Pan,
 }
 
-/** What each chord, held, does in a tree: as the user has bound them, where its owner says. */
+/**
+ * What each chord, held, does in a tree: as the user has bound them, where its owner says. It is the same one for as
+ * long as the bindings are: one made anew is taken for another, and the tree is drawn again for it.
+ */
+@Handle
 fun interface TreeDrags {
 	/** What holding [chord] does; null for nothing. */
 	fun of(chord: Chord): TreeDrag?
@@ -264,14 +272,14 @@ private class Given<K>(
 	val onPick: (K) -> Unit,
 	val onMenu: ((K?, IntOffset) -> Unit)?,
 	val onOpen: (K) -> Unit,
-	val selected: Set<K>,
-	val onSelect: (Set<K>) -> Unit,
+	val selected: PersistentSet<K>,
+	val onSelect: (PersistentSet<K>) -> Unit,
 	val drags: TreeDrags,
 	/** How large the view is, in view units. */
 	val room: Size,
 ) {
 	/** What is chosen where nothing was said to be: the current node, which what is chosen next is added to. */
-	val chosen: Set<K> = selected.ifEmpty { setOfNotNull(current) }
+	val chosen: PersistentSet<K> = selected.ifEmpty { listOfNotNull(current).toPersistentSet() }
 
 	/** Where the tree is drawn from, and so where everything the user does begins from: never wholly out of sight. */
 	val seen: Viewport = viewport.clampedTo(layout.bounds, room, KEPT_IN_SIGHT.value)
@@ -289,7 +297,7 @@ private class Given<K>(
 	}
 
 	/** [to] chosen, where it is not what is chosen already. */
-	fun select(to: Set<K>) {
+	fun select(to: PersistentSet<K>) {
 		if (to != selected)
 			onSelect(to)
 	}
@@ -303,21 +311,21 @@ private class Given<K>(
 
 		when (how) {
 			Click.Alone -> {
-				select(emptySet())
+				select(persistentSetOf())
 				key?.let(onPick)
 			}
 			Click.Toggled ->
 				key?.let {
 					select(
 						if (it in chosen)
-							chosen - it
+							chosen.removing(it)
 						else
-							chosen + it,
+							chosen.adding(it),
 					)
 				}
 			Click.Through ->
 				key?.let { to ->
-					select(chosen + to + chosen.flatMap { from -> layout.between(from, to) })
+					select(chosen.adding(to).addingAll(chosen.flatMap { from -> layout.between(from, to) }))
 				}
 		}
 	}
@@ -334,9 +342,9 @@ private class Given<K>(
 
 		select(
 			if (besides)
-				selected + touched
+				selected.addingAll(touched)
 			else
-				touched.toSet(),
+				touched.toPersistentSet(),
 		)
 	}
 
@@ -362,7 +370,7 @@ private class Given<K>(
 	fun cleared(key: Key): Boolean =
 		(key == Key.Escape && selected.isNotEmpty()).also {
 			if (it)
-				onSelect(emptySet())
+				onSelect(persistentSetOf())
 		}
 
 	fun open(node: Int) {
@@ -380,7 +388,7 @@ private class Given<K>(
 	fun step(key: Key, size: Size): Boolean {
 		val to = stepped(layout, current, key) ?: return false
 
-		select(emptySet())
+		select(persistentSetOf())
 		onPick(to)
 		layout.rectOf(to)?.let { move(seen.revealing(it, size, Space.l.value)) }
 
@@ -429,8 +437,8 @@ fun <K> TreeView(
 	onSize: (Size) -> Unit = {},
 	focus: FocusRequester = remember { FocusRequester() },
 	onOpen: (K) -> Unit = {},
-	selected: Set<K> = emptySet(),
-	onSelect: (Set<K>) -> Unit = {},
+	selected: PersistentSet<K> = persistentSetOf(),
+	onSelect: (PersistentSet<K>) -> Unit = {},
 	drags: TreeDrags = TreeDrags.DEFAULT,
 ) {
 	val palette = LocalPalette.current

@@ -4,6 +4,7 @@ plugins {
 	id("prime.library")
 	id("prime.compose")
 	id("org.jetbrains.kotlin.plugin.serialization")
+	`java-test-fixtures`
 }
 
 // `-Pui.screenshots=DIR` has the screenshot tests write their renders there.
@@ -26,4 +27,6 @@ dependencies {
 	testImplementation(compose.uiTest)
 	// What a value is written as, read back.
 	testImplementation(libs.kotlinx.serialization.json)
+	// What counts the composables a change composes again (composedDuring), for these tests and a program's own.
+	testFixturesImplementation(compose.runtime)
 }

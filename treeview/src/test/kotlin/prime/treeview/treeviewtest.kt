@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prime.viewport.Viewport
+import kotlinx.collections.immutable.persistentSetOf
 
 /**
  * The tree as a user meets it: composed headless, then clicked, dragged, scrolled and typed at through Compose's own
@@ -63,7 +64,7 @@ class TreeViewTest {
 		var viewport by mutableStateOf(Viewport().centredOn(layout.rectOf("e")!!))
 		var width by mutableStateOf(800.dp / pixels)
 		var size = Size.Zero
-		var selected by mutableStateOf(emptySet<String>())
+		var selected by mutableStateOf(persistentSetOf<String>())
 		var drags by mutableStateOf(TreeDrags.DEFAULT)
 
 		/** The nodes picked, the viewports asked for, the menus asked for, and the keys the tree left for others. */
@@ -315,7 +316,7 @@ class TreeViewTest {
 			val from = pixelOf(shown, shown.box("f").topLeft - Offset(6f, 6f))
 			val to = pixelOf(shown, shown.box("g").bottomRight - Offset(6f, 6f))
 
-			shown.selected = setOf("a")
+			shown.selected = persistentSetOf("a")
 			waitForIdle()
 			onNodeWithTag("tree").performMouseInput {
 				moveTo(from)

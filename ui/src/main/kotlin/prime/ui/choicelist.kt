@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.PersistentList
 
 /**
  * What a page arranges, down its side, in [groups] under their headings: a field over them narrows them as it is
@@ -26,7 +27,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun <T> ChoiceList(
-	groups: List<Pair<String, List<T>>>,
+	groups: PersistentList<Pair<String, PersistentList<T>>>,
 	chosen: T,
 	label: (T) -> String,
 	glyph: (T) -> Glyph? = { null },
