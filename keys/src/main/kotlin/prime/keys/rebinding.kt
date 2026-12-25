@@ -34,7 +34,10 @@ sealed interface Slot {
 	) : Slot
 }
 
-/** That [chord] was given to one action, and taken from [from], which had it. */
+/**
+ * That [chord] was given to one action, and taken from [from], which had it: the actions of the same bindings, and
+ * whatever else the application says lost it ([Rebinding.taking]: what another set of its keys had bound to it).
+ */
 data class Took(
 	val chord: Chord,
 	val from: PersistentList<Bindable>,
@@ -225,4 +228,15 @@ data class Rebinding(
 			this
 		else
 			bound(bindings)
+
+	/**
+	 * These, saying [took] of the last chord given: for an application that takes the chord from more than these
+	 * bindings hold (a key of another of its sets), and says so with what these took it from. As they are, while
+	 * anything is listened for.
+	 */
+	fun taking(took: Took): Rebinding =
+		when (val hearing = hearing) {
+			is Hearing.Idle -> copy(hearing = hearing.copy(took = took))
+			is Hearing.Awaiting, is Hearing.Seeking -> this
+		}
 }

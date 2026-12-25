@@ -56,8 +56,9 @@ object SettingsKeys {
 /**
  * A window of settings: [pages], each listed by its [label] and [glyph], the one shown ([page]) drawn by [content],
  * another chosen through [onPage]. [changed] says whether anything waits to be applied, which [onApply] does;
- * [onClose] leaves the window, as Escape does where nothing in it uses the key. While something stops what is changed
- * from being applied (a field written wrong), [blocked] says what, and nothing is.
+ * [onClose] leaves the window, as Escape does where nothing in it uses the key ([onEscape]: the same, until the
+ * application says otherwise; nothing, and the key left to whatever the window is in, where it is none). While
+ * something stops what is changed from being applied (a field written wrong), [blocked] says what, and nothing is.
  *
  * [rebinding] is the bindings the page shown rebinds, where it rebinds any, each change to them made through
  * [onRebinding]; [filter] is the page's field that Ctrl+F goes to, on a page that rebinds or otherwise [finds]. Undo
@@ -84,6 +85,7 @@ fun <T> SettingsFrame(
 	filter: FocusRequester = remember { FocusRequester() },
 	blocked: String? = null,
 	finds: Boolean = rebinding != null,
+	onEscape: (() -> Unit)? = onClose,
 	content: @Composable (T) -> Unit,
 ) {
 	val root = remember { FocusRequester() }
@@ -130,7 +132,7 @@ fun <T> SettingsFrame(
 				// Left by whatever has the keyboard: a field undoes its own typing first, and leaves what it is doing.
 				when {
 					key.type != KeyEventType.KeyDown -> false
-					key.key == Key.Escape -> true.also { onClose() }
+					key.key == Key.Escape -> onEscape?.also { it() } != null
 					chord in undo -> true.also { onUndo() }
 					chord in redo -> true.also { onRedo() }
 					else -> false

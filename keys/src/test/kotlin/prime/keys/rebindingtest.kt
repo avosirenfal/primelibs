@@ -74,6 +74,31 @@ class RebindingTest {
 	}
 
 	@Test
+	fun whatElseAChordWasTakenFromIsSaidWithWhatTheseTookItFrom_AndOnlyOnceNothingIsListenedFor() {
+		val given = Rebinding(Act.DEFAULT).awaiting(first(Act.Save)).pressed(chord("F5"))
+		// What the application found had the chord too, in another set of its keys.
+		val more =
+			Took(chord("F5"), listOf<Bindable>(Act.Refresh, Act.Bookmark).toPersistentList())
+
+		assertEquals(more, given.taking(more).took)
+		assertEquals(given.bindings, given.taking(more).bindings)
+		// Said until the next change, as what these took it from is.
+		assertNull(
+			given
+				.taking(more)
+				.finding(Finding.Changed)
+				.removed(first(Act.Open))
+				.took,
+		)
+
+		// While a chord is awaited, or a shortcut looked for, nothing has been given to say it of.
+		val awaiting = given.awaiting(first(Act.Open))
+
+		assertEquals(awaiting, awaiting.taking(more))
+		assertEquals(given.seeking(), given.seeking().taking(more))
+	}
+
+	@Test
 	fun aChordItsActionWouldBeHeardNowhereWithIsRefusedAndThePlaceGoesOnWaiting() {
 		val rebinding = Rebinding(Act.DEFAULT)
 
