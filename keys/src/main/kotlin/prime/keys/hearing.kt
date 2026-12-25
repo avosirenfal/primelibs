@@ -131,6 +131,9 @@ fun Modifier.typedIn(focus: KeyboardFocus = LocalKeyboardFocus.current): Modifie
  *
  * Within, the bindings are [LocalBindings], for a menu or a tooltip to say an action's chord; and where the keyboard
  * is, is [LocalKeyboardFocus] ([focus]), which the content and the text fields tell of ([heardAs], [typedIn]).
+ *
+ * The keys are heard from the moment this is drawn, and whatever becomes of what had the keyboard: this has the
+ * keyboard itself whenever nothing within has ([keyboardHome]). It is for a whole window, one to a window.
  */
 @Composable
 fun HearingKeys(
@@ -145,14 +148,15 @@ fun HearingKeys(
 		LocalBindings provides bindings,
 		LocalKeyboardFocus provides focus,
 	) {
-		Box(modifier.hearing(bindings, focus, modal, onAction), content = content)
+		Box(modifier.keyboardHome().hearing(bindings, focus, modal, onAction), content = content)
 	}
 }
 
 /**
  * What is within this, hearing the keys and the mouse's buttons as [bindings] bind them, the keyboard being where
  * [focus] says: as [HearingKeys] does, for a window that provides the bindings and the keyboard's place itself (a
- * popup's, whose keys the window behind it is not told of).
+ * popup's, whose keys the window behind it is not told of). The keys reach it only while the keyboard is within:
+ * a popup gives its own content the keyboard as it opens, or is put after [keyboardHome].
  */
 @Composable
 fun Modifier.hearing(

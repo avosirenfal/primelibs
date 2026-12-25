@@ -1,28 +1,12 @@
 package prime.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -30,22 +14,16 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.testTag
 import prime.keys.Chord
 import prime.keys.Keyboard
 import prime.keys.Rebinding
 import prime.keys.defaultChords
 import prime.keys.isPrimaryPressed
+import prime.keys.keyboardHome
 import prime.keys.mouseChords
-import prime.ui.Act
-import prime.ui.ButtonRow
-import prime.ui.Dims
-import prime.ui.Divider
+import prime.ui.ApplyFoot
+import prime.ui.NavigationFrame
 import prime.ui.Glyph
-import prime.ui.ListRow
-import prime.ui.LocalPalette
-import prime.ui.LocalType
-import prime.ui.Space
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
@@ -108,8 +86,6 @@ fun <T> SettingsFrame(
 	finds: Boolean = rebinding != null,
 	content: @Composable (T) -> Unit,
 ) {
-	val palette = LocalPalette.current
-	val type = LocalType.current
 	val root = remember { FocusRequester() }
 	val latest by rememberUpdatedState(rebinding)
 	val change by rememberUpdatedState(onRebinding)
@@ -120,21 +96,20 @@ fun <T> SettingsFrame(
 		root.requestFocus()
 	}
 
-	Row(
+	NavigationFrame(
+		pages,
+		page,
+		label,
+		onPage,
 		modifier
-			.fillMaxSize()
-			.background(palette.canvas)
 			// A mouse's button pressed anywhere over the window, while a chord is awaited, is that chord.
 			// What is done while a button is held can be given the two every click is, too.
 			.mouseChords(listening && rebinding.awaited?.action?.held == true) { chord ->
 				latest?.takeIf { it.listening }?.let { change(it.pressed(chord)) }
-			}.focusRequester(root)
+			}
 			// Left on nothing (a button pressed that then goes, or can no longer be pressed), the keyboard comes back
 			// to the window, where Escape and Ctrl+F are heard.
-			.onFocusChanged {
-				if (!it.hasFocus)
-					root.requestFocus()
-			}.focusable()
+			.keyboardHome(root)
 			.onPreviewKeyEvent { key ->
 				// While a chord is awaited, every key is it: none reaches a field, nor moves the keyboard on. Ctrl+F on
 				// a page that rebinds goes to its filter, as it does in a browser's page.
@@ -161,57 +136,10 @@ fun <T> SettingsFrame(
 					else -> false
 				}
 			},
-	) {
-		Column(
-			Modifier
-				.width(Dims.navigation)
-				.fillMaxHeight()
-				.background(palette.pane)
-				.padding(Space.s),
-			verticalArrangement = Arrangement.spacedBy(Space.xxs),
-		) {
-			pages.forEach { each ->
-				ListRow(
-					label(each),
-					Modifier.testTag("page:${label(each)}"),
-					chosen = each == page,
-					glyph = glyph(each),
-				) { onPage(each) }
-			}
-		}
-		Divider(vertical = true)
-		Column(Modifier.weight(1f).fillMaxHeight()) {
-			Box(Modifier.weight(1f).fillMaxWidth()) { content(page) }
-			Divider()
-			Row(
-				Modifier
-					.fillMaxWidth()
-					.background(palette.window)
-					.padding(horizontal = Space.xl, vertical = Space.m),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Text(
-					when {
-						blocked != null -> blocked
-						changed -> "Unsaved changes"
-						else -> ""
-					},
-					style =
-						if (blocked != null)
-							type.muted.copy(color = palette.dangerText)
-						else
-							type.muted,
-					modifier = Modifier.weight(1f).testTag("settings-state"),
-				)
-				// Applied, the window stays: what was changed shows in every window, and more can be changed.
-				ButtonRow(
-					Act("Apply", "apply", changed && blocked == null, onClick = onApply),
-					Modifier.width(IntrinsicSize.Max),
-					secondary = listOf(Act("Close", "close", onClick = onClose)).toPersistentList(),
-				)
-			}
-		}
-	}
+		glyph,
+		footer = { ApplyFoot(changed, onApply, onClose, blocked) },
+		content = content,
+	)
 }
 
 /** Whether [key] is Ctrl+F going down (Command+F, on a Mac): what goes to a page's filter. */
