@@ -117,6 +117,11 @@ sealed interface Mark {
 		override val stays: Boolean get() = true
 	}
 
+	/** One of several, ticked where it is what is in use now: choosing it is something done, and closes the menu. */
+	data class Tick(
+		override val on: Boolean,
+	) : Mark
+
 	/** One of several of which one is on: a ring, with a dot in it when on. */
 	data class Radio(
 		override val on: Boolean,
@@ -167,6 +172,11 @@ class MenuBuilder<A> internal constructor() {
 		keys: String? = null,
 	) {
 		entries += MenuEntry.Item(label, action, alternate, mark = Mark.Check(on), keys = keys)
+	}
+
+	/** Something to do that may be what is already so, ticked when it is. */
+	fun ticked(label: String, on: Boolean, action: A) {
+		entries += MenuEntry.Item(label, action, mark = Mark.Tick(on))
 	}
 
 	/** One of a ring of choices of which one is on, dotted when it is. */

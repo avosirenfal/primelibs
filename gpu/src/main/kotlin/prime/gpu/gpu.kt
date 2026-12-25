@@ -36,7 +36,7 @@ import prime.values.Handle
  * program's windows draw with contexts of their own on theirs.
  *
  * What is drawn is the program's ([GpuDrawing]): it is made on that thread once the context is current, called there
- * for each picture with a place to draw into already bound, and closed there. So everything it does with OpenGL is
+ * for each picture with what to draw into already bound ([GpuTarget]), and closed there. So everything it does with OpenGL is
  * on the one thread, and nothing it writes has to know there is a thread.
  *
  * Opening is the one delicate moment. SDL makes a context on the thread its windows live on, by attributes that are
@@ -53,14 +53,28 @@ import prime.values.Handle
  */
 interface GpuDrawing<in L> : AutoCloseable {
 	/**
-	 * Draws [look] into what is bound to be drawn into, which is [width] by [height] pixels, with a depth and a
-	 * stencil of its own, and the viewport all of it. Whatever else of OpenGL's state it needs it sets: nothing is
-	 * put back between one picture and the next.
+	 * Draws [look] into [into], which is what is drawn into as this is called, the viewport all of it. Whatever else
+	 * of OpenGL's state it needs it sets: nothing is put back between one picture and the next. A drawing that
+	 * draws through pictures of its own on the way binds [into] again for its last pass ([GpuTarget.bind]).
 	 */
-	fun draw(look: L, width: Int, height: Int)
+	fun draw(look: L, into: GpuTarget)
 
 	/** Gives back what it keeps of OpenGL's. */
 	override fun close()
+}
+
+/**
+ * What a picture is drawn into: [width] by [height] pixels, each with a colour, a depth and a stencil of its own.
+ * What is in it once the drawing returns is the picture.
+ */
+interface GpuTarget {
+	val width: Int
+	val height: Int
+
+	/**
+	 * Has what is drawn next go into this, all of it: for a drawing that drew into something of its own meanwhile.
+	 */
+	fun bind()
 }
 
 /**

@@ -39,7 +39,7 @@ import org.jetbrains.skia.ImageInfo
  * // What is drawn: OpenGL, as LWJGL has it, and nothing of Compose's.
  * class Spinning : GpuDrawing<Float> {
  *     private val program = …                       // made on the context's thread
- *     override fun draw(look: Float, width: Int, height: Int) {
+ *     override fun draw(look: Float, into: GpuTarget) {
  *         glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
  *         glUseProgram(program); glUniform1f(angle, look); glDrawArrays(GL_TRIANGLES, 0, 3)
  *     }

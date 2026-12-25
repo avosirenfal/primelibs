@@ -31,12 +31,14 @@ import org.lwjgl.opengl.GL33C.GL_DEPTH_BUFFER_BIT
 import org.lwjgl.opengl.GL33C.GL_DEPTH_TEST
 import org.lwjgl.opengl.GL33C.GL_FLOAT
 import org.lwjgl.opengl.GL33C.GL_FRAGMENT_SHADER
+import org.lwjgl.opengl.GL33C.GL_FRAMEBUFFER
 import org.lwjgl.opengl.GL33C.GL_LINK_STATUS
 import org.lwjgl.opengl.GL33C.GL_STATIC_DRAW
 import org.lwjgl.opengl.GL33C.GL_TRIANGLES
 import org.lwjgl.opengl.GL33C.GL_VERTEX_SHADER
 import org.lwjgl.opengl.GL33C.glAttachShader
 import org.lwjgl.opengl.GL33C.glBindBuffer
+import org.lwjgl.opengl.GL33C.glBindFramebuffer
 import org.lwjgl.opengl.GL33C.glBindVertexArray
 import org.lwjgl.opengl.GL33C.glBufferData
 import org.lwjgl.opengl.GL33C.glBufferSubData
@@ -185,8 +187,9 @@ class GpuTest {
 			glEnableVertexAttribArray(0)
 		}
 
-		override fun draw(look: Look, width: Int, height: Int) {
-			done += "drew $look at $width by $height on ${Thread.currentThread().name}"
+		override fun draw(look: Look, into: GpuTarget) {
+			done +=
+				"drew $look at ${into.width} by ${into.height} on ${Thread.currentThread().name}"
 			check(look.triangle != FAILS) { "this look cannot be drawn" }
 			glEnable(GL_DEPTH_TEST)
 			glClearColor(0f, 0f, 1f, 1f)
@@ -339,6 +342,40 @@ class GpuTest {
 					)
 				}
 			}
+		}
+
+	@Test
+	fun aDrawingThatDrewSomewhereOfItsOwnBindsItsTargetAgain() =
+		displayed {
+			val gpu =
+				assertIs<Gpu.Ready<Int>>(
+					Gpu.open("passes") {
+						object : GpuDrawing<Int> {
+							override fun draw(look: Int, into: GpuTarget) {
+								// A pass into something else first: the hidden window's own pixels, which nothing reads.
+								glBindFramebuffer(GL_FRAMEBUFFER, 0)
+								glClearColor(1f, 0f, 0f, 1f)
+								glClear(GL_COLOR_BUFFER_BIT)
+								into.bind()
+								glClearColor(0f, 1f, 0f, 1f)
+								glClear(GL_COLOR_BUFFER_BIT)
+							}
+
+							override fun close() = Unit
+						}
+					},
+				)
+
+			val frame = runBlocking { gpu.render(0, 8, 6) }
+
+			assertEquals(8 to 6, frame.width to frame.height)
+			assertTrue(
+				frame.argb.all {
+					it == (OPAQUE or GREEN)
+				},
+				"what was drawn into the target is the picture",
+			)
+			gpu.close()
 		}
 
 	@Test

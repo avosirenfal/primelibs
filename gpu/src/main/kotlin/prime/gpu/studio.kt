@@ -40,11 +40,12 @@ import org.lwjgl.opengl.GL33C.glViewport
 
 /** Pixels to draw into, [width] by [height] of them: their colours and, where [depths], a depth and a stencil each. */
 private class Canvas(
-	val width: Int,
-	val height: Int,
+	override val width: Int,
+	override val height: Int,
 	samples: Int,
 	depths: Boolean,
-) : AutoCloseable {
+) : GpuTarget,
+	AutoCloseable {
 	private val id = glGenFramebuffers()
 	private val buffers =
 		listOfNotNull(
@@ -68,8 +69,7 @@ private class Canvas(
 		}
 	}
 
-	/** Has what is drawn next go into this, all of it. */
-	fun drawnInto() {
+	override fun bind() {
 		glBindFramebuffer(GL_FRAMEBUFFER, id)
 		glViewport(0, 0, width, height)
 	}
@@ -147,8 +147,8 @@ internal class Studio<L>(
 					easel = it
 				}
 
-		on.drawn.drawnInto()
-		drawing.draw(look, width, height)
+		on.drawn.bind()
+		drawing.draw(look, on.drawn)
 		if (on.read !== on.drawn)
 			on.drawn.copiedInto(on.read)
 		on.read.readFrom()

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,8 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,10 +56,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import kotlin.math.roundToInt
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -568,6 +573,10 @@ value class ModalWidth(
  * [title] (after [leading], a glyph or a spinner), what it holds ([content]), and its [buttons]. The keyboard starts at
  * [focus], or in the card. Escape, and a click outside it where [outside] allows, are [onDismiss]. A key nothing in it
  * takes is [onKey]'s, before Escape is looked for: the modal's own undo, say, apart from the window's.
+ *
+ * A [movable] one is dragged about by any part of its card that nothing else is pressed in, to see what is behind
+ * it; and one that is not [dimmed] leaves what is behind it as it looks, where that is what it is changing. A modal
+ * with no [title] has no heading.
  */
 @Composable
 fun Modal(
@@ -580,12 +589,16 @@ fun Modal(
 	focus: FocusRequester? = null,
 	leading: (@Composable () -> Unit)? = null,
 	onKey: (KeyEvent) -> Boolean = { false },
+	movable: Boolean = false,
+	dimmed: Boolean = true,
 	buttons: @Composable () -> Unit,
 	content: @Composable ColumnScope.() -> Unit,
 ) {
 	val palette = LocalPalette.current
 	val type = LocalType.current
 	val shape = RoundedCornerShape(Radius.large)
+	// How far the card has been dragged from the middle of the window.
+	var moved by remember { mutableStateOf(Offset.Zero) }
 	// The latest given: the popup's content keeps the first it saw, and what the key does changes as the modal's does.
 	val keyed by rememberUpdatedState(onKey)
 
@@ -607,7 +620,7 @@ fun Modal(
 			Box(
 				Modifier
 					.fillMaxSize()
-					.background(palette.scrim)
+					.background(if (dimmed) palette.scrim else Color.Transparent)
 					.onKeyEvent {
 						keyed(it) ||
 							(it.type == KeyEventType.KeyDown && it.key == Key.Escape).also { escaped ->
@@ -641,6 +654,7 @@ fun Modal(
 			) {
 				Column(
 					modifier
+						.offset { IntOffset(moved.x.roundToInt(), moved.y.roundToInt()) }
 						.padding(Space.xl)
 						.widthIn(max = width.width)
 						.fillMaxWidth()
@@ -648,12 +662,22 @@ fun Modal(
 						.background(palette.overlay, shape)
 						.border(1.dp, palette.border, shape)
 						// A press on the card is the card's, and not one outside it.
-						.pointerInput(Unit) {
+						.pointerInput(movable) {
 							awaitPointerEventScope {
+								// Whether the card itself is held: pressed where nothing in it took the press.
+								var held = false
+
 								while (true)
 									awaitPointerEvent().changes.forEach {
-										if (it.pressed && !it.previousPressed)
+										if (it.pressed && !it.previousPressed) {
+											held = movable && !it.isConsumed
 											it.consume()
+										} else if (!it.pressed) {
+											held = false
+										} else if (held) {
+											moved += it.position - it.previousPosition
+											it.consume()
+										}
 									}
 							}
 						}
@@ -663,15 +687,16 @@ fun Modal(
 						.padding(Space.xl),
 					verticalArrangement = Arrangement.spacedBy(Space.m),
 				) {
-					Row(
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(Space.m),
-					) {
-						leading?.invoke()
-						androidx.compose.foundation.text.selection.SelectionContainer {
-							Text(title, style = type.title)
+					if (title.isNotEmpty() || leading != null)
+						Row(
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(Space.m),
+						) {
+							leading?.invoke()
+							androidx.compose.foundation.text.selection.SelectionContainer {
+								Text(title, style = type.title)
+							}
 						}
-					}
 					content()
 					Spacer(Modifier.heightIn(min = Space.xs))
 					buttons()

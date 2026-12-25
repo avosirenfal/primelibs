@@ -188,6 +188,18 @@ enum class Glyph {
 
 	/** Two arrows, one each way: one thing put in another's place. */
 	Swap,
+
+	/** Two arrows chasing each other round a circle: the same thing made afresh. */
+	Refresh,
+
+	/** An eye: something shown. */
+	Eye,
+
+	/** An eye with a stroke through it: something hidden. */
+	EyeOff,
+
+	/** A square ruled into nine: the lines between things laid side by side. */
+	Grid,
 }
 
 /** [glyph] at [size], in [tint]. */
@@ -641,6 +653,28 @@ fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, palette: Palette) {
 			stroked(unit, tint, listOf(19.5f to 15.5f, 4.5f to 15.5f))
 			stroked(unit, tint, listOf(8f to 12f, 4.5f to 15.5f, 8f to 19f))
 		}
+		Glyph.Refresh -> {
+			chasing(unit, tint, from = 195f)
+			chasing(unit, tint, from = 15f)
+		}
+		Glyph.Eye -> eye(unit, tint)
+		Glyph.EyeOff -> {
+			eye(unit, tint.copy(alpha = tint.alpha * 0.45f))
+			stroked(unit, tint, listOf(4.5f to 19.5f, 19.5f to 4.5f))
+		}
+		Glyph.Grid -> {
+			drawRoundRect(
+				tint,
+				at(unit, 4f, 4f),
+				Size(16f * unit, 16f * unit),
+				CornerRadius(1.5f * unit),
+				style = line(unit),
+			)
+			for (at in listOf(9.33f, 14.67f)) {
+				stroked(unit, tint, listOf(at to 4f, at to 20f))
+				stroked(unit, tint, listOf(4f to at, 20f to at))
+			}
+		}
 		Glyph.Again, Glyph.AgainFrom -> {
 			drawArc(
 				tint,
@@ -842,6 +876,56 @@ private fun DrawScope.turnedBack(unit: Float, tint: Color, again: Boolean) {
 		tint,
 		style = line(unit),
 	)
+}
+
+/** An arc of the circle about the grid's middle, clockwise from the angle [from], ending in an arrow's head. */
+private fun DrawScope.chasing(unit: Float, tint: Color, from: Float) {
+	val radius = 7f
+	val sweep = 120f
+	val end = Math.toRadians((from + sweep).toDouble())
+	val (cos, sin) = kotlin.math.cos(end).toFloat() to kotlin.math.sin(end).toFloat()
+	// Where the arc ends, the way it is going there, and across that.
+	val tip = Offset(12f + radius * cos, 12f + radius * sin)
+	val along = Offset(-sin, cos)
+	val across = Offset(cos, sin)
+
+	drawArc(
+		tint,
+		startAngle = from,
+		sweepAngle = sweep,
+		useCenter = false,
+		topLeft = at(unit, 12f - radius, 12f - radius),
+		size = Size(2 * radius * unit, 2 * radius * unit),
+		style = line(unit),
+	)
+	drawPath(
+		Path().apply {
+			val point = (tip + along * 3.4f) * unit
+			val out = (tip + across * 3f - along * 0.4f) * unit
+			val inward = (tip - across * 3f - along * 0.4f) * unit
+
+			moveTo(point.x, point.y)
+			lineTo(out.x, out.y)
+			lineTo(inward.x, inward.y)
+			close()
+		},
+		tint,
+	)
+}
+
+/** An eye, open: its two lids and what it looks with. */
+private fun DrawScope.eye(unit: Float, tint: Color) {
+	drawPath(
+		Path().apply {
+			moveTo(2.5f * unit, 12f * unit)
+			quadraticTo(12f * unit, 2.5f * unit, 21.5f * unit, 12f * unit)
+			quadraticTo(12f * unit, 21.5f * unit, 2.5f * unit, 12f * unit)
+			close()
+		},
+		tint,
+		style = line(unit),
+	)
+	drawCircle(tint, 2.6f * unit, at(unit, 12f, 12f))
 }
 
 private fun DrawScope.line(unit: Float) =

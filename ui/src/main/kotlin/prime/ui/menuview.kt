@@ -1,5 +1,6 @@
 package prime.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.ContextMenuRepresentation
 import androidx.compose.foundation.ContextMenuState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -501,6 +504,26 @@ private fun MenuRow(
 					Mark.None, Mark.Button -> Unit
 					is Mark.Check -> TickBox(mark.on, size = type.icon)
 					is Mark.Radio -> Radio(mark.on, size = type.icon)
+					is Mark.Tick ->
+						if (mark.on)
+							Canvas(Modifier.size(type.icon)) {
+								val stroke = 1.75.dp.toPx()
+
+								drawLine(
+									palette.text,
+									Offset(size.width * 0.18f, size.height * 0.54f),
+									Offset(size.width * 0.42f, size.height * 0.76f),
+									stroke,
+									StrokeCap.Round,
+								)
+								drawLine(
+									palette.text,
+									Offset(size.width * 0.42f, size.height * 0.76f),
+									Offset(size.width * 0.84f, size.height * 0.26f),
+									stroke,
+									StrokeCap.Round,
+								)
+							}
 				}
 			}
 		Text(

@@ -86,6 +86,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
@@ -817,6 +818,7 @@ fun <T> Segmented(
 	enabled: Boolean = true,
 	focusable: Boolean = true,
 	glyph: (T) -> Glyph? = { null },
+	tip: (T) -> String? = { null },
 	onChoose: (T) -> Unit,
 ) {
 	val palette = LocalPalette.current
@@ -837,9 +839,10 @@ fun <T> Segmented(
 			options.forEach { option ->
 				val name = label(option)
 				val icon = glyph(option)
+				val told = tip(option) ?: name.takeIf { icon != null }
 
-				if (icon != null)
-					Tip(name, Modifier.fillMaxHeight()) {
+				if (told != null)
+					Tip(told, Modifier.fillMaxHeight()) {
 						Segment(name, icon, option == chosen, enabled, "$tag:$name") { onChoose(option) }
 					}
 				else
@@ -908,9 +911,18 @@ private fun Segment(
 	) {
 		val tint = if (selected) palette.text else palette.textMuted
 
-		if (icon != null)
+		if (icon != null) {
 			GlyphIcon(icon, tint, type.icon * 0.9f)
-		else
+		} else {
+			// As wide as it is when chosen, whether it is or not: choosing another moves none of them.
+			if (!selected)
+				Text(
+					name,
+					Modifier.alpha(0f).clearAndSetSemantics {},
+					style = type.button,
+					maxLines = 1,
+					softWrap = false,
+				)
 			Text(
 				name,
 				style = (if (selected) type.button else type.body).copy(color = tint),
@@ -918,6 +930,7 @@ private fun Segment(
 				softWrap = false,
 				overflow = TextOverflow.Ellipsis,
 			)
+		}
 	}
 }
 
