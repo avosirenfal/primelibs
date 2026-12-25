@@ -584,9 +584,10 @@ class Bindings(
 	/**
 	 * Whether [its], one of [other]'s chords, is [chord] of [action]'s: the same, or, for a move, the same key; and
 	 * heard where [action]'s is ([Scope.meets]). What is heard only in a window open over the rest shares no chord
-	 * with what is heard outside it.
+	 * with what is heard outside it. Asked too by an application whose windows hear sets of their own, of an action in
+	 * one set and one in another, to say what a key bound in one would be taken from in the other.
 	 */
-	internal fun same(action: Bindable, chord: Chord, other: Bindable, its: Chord): Boolean =
+	fun same(action: Bindable, chord: Chord, other: Bindable, its: Chord): Boolean =
 		action.scope.meets(other.scope) &&
 			(
 				its == chord ||

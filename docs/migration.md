@@ -139,8 +139,8 @@ what a monitor does uncontended, but that is a claim to check there and not to a
 
 ## prism
 
-prism is where most of this came from. It is moved in two steps, and the first is done (prism's
-`claude/youthful-bardeen-6u8o57`).
+prism is where most of this came from. It is moved in steps (prism's `claude/youthful-bardeen-6u8o57`), and the
+last of them is still to do.
 
 **Done: what is the same thing under another name.**
 
@@ -183,19 +183,36 @@ prism is where most of this came from. It is moved in two steps, and the first i
   control (`LabeledField`), a setting's control is laid out by the row (`SettingRow`), and a segmented choice is as
   wide chosen as not.
 
-**To do: the keys, the preferences window, the appearance.** These the libraries made general by way of
-llm-frontend, which had already made them a program's rather than a file manager's. So prism's own files are not
-the libraries' under another name, and each holds things that stay prism's:
+**Done: the keys.** `browser/keyboard.kt` and `mousebuttons.kt` are deleted, and of `browser/bindings.kt` the
+chords, the keys' names, `KeyGroup`, `Bindable` and `Bindings`: they are `keys`. What stays prism's:
 
-| prism's file | The library has | Stays prism's |
+| prism's | What it is now |
+| --- | --- |
+| `Action`, `Custom`, `Searching`, `OpenPlace`, `LauncherAction` | Each a `Bindable` of the library's, with a `Scope` of the library's. The five places an action acted (an enum) are `Acts`: the window, what is left over, the listing (`LISTING = Scope.Content("file list")`), the listing's cursor (the same scope, with `moves`), and the search's window (`SEARCH = Scope.Modal("search window")`). The launcher's, whose keyboard is always in its field, are in `Scope.Modal("launcher", types = true)`. |
+| `Bindings.window`, `searching`, `listing`, `listings`, `search`, `movement`, `leftover`, `opened`, `opening` | Extensions in `browser/bindings.kt`, each one line over `before`, `after` or `heard` given where that part of the window is. The view asks what it asked. |
+| `Bindings.DEFAULT`, `Bindings.of(preferences, role, actions)` | `DEFAULT_BINDINGS`, `browserBindings(preferences, role, actions)`: a companion's extension has to be imported by its bare name (`of`), which says nothing where it is read. |
+| `LocalBindings` | prism's own still, since a browser composed with none given hears prism's defaults, and the library's is of no actions until given some. |
+| `Keymap`, `Windows`, `Bound`, `Clash` | Unchanged: which of prism's windows hear which keys (an explorer's, every picker's, a program's, a kind of picker's), and the keys of pins and drives. It asks the library's `Bindings.same` whether two actions' chords are one, which is public for it. |
+
+- The library's `Bindings.of` drops a default that the user wrote for another action heard in the same place; prism's
+  kept both and heard the first. prism's tests pass either way.
+- A move bound by hand with Shift (`"Shift+Up"` in the file) is heard as written; prism's own lookup matched a move
+  by its bare key alone, and heard nothing for it.
+
+**Done: the appearance.** `portal/appearance.kt` (the settings portal, the colour scheme) and `preferences/theme.kt`
+(`Theme`) are deleted: they are `appearance`. `app/theme.kt` keeps `--theme`'s words, `themeOf` (a theme named on the
+command line over the preferences'), and the palette of a `Tone`. The tests of the rule and of following it moved
+here with it (`appearance`'s `ThemeTest`); prism keeps the one that draws a picker in the palette followed.
+
+**To do: the preferences window, and how its window hears keys.** What is left is not the libraries' under another
+name: each was made general by way of llm-frontend, and prism's has since grown what only it needs.
+
+| prism's file | The library has | Why it is not moved yet |
 | --- | --- | --- |
-| `browser/bindings.kt` | `keys`: `Scope` (a sealed type: `Window`, `Content(name)`, `Leftover`, `Modal(name)`), `Bindable`, `Chord`, `Keys`, `Bindings` with `before`/`after`/`heard`/`holding` | `Action`, `KeyGroups`, `Custom`, `Searching`; its scopes become values (`Scope.Content("file list")`, `Scope.Modal("search window")`), and cursor moves say `moves`. `Bindings.window`, `listing`, `search`, `movement`, `leftover`, `opening`, `opened` are what `before` and `after` answer, given where the keyboard is. |
-| `browser/keyboard.kt`, `mousebuttons.kt`, `host.kt` | `keys`: `Keyboard`, `HearingKeys(bindings, modal, focus, onAction)` | prism's `HearingKeys(session, preferences)`, as a few lines over the library's |
-| `browser/bind.kt` | `settings` | |
-| `explorer/settings.kt`, `settingsframe.kt`, `settingsview.kt`, `bindingspage.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages, `BindingsPage` | prism's tabs and pages, as pages given to the library's frame |
-| `preferences/store.kt` | `settings`: `PreferenceFile.open(format, file)`, `JsonFormat` | `PreferenceStore` for prism's `Preferences`, `MemoryPreferences` |
-| `app/theme.kt`, `portal/appearance.kt` | `appearance`: `Appearance`, `desktopColorScheme`, the settings portal | `paletteOf`, `themeOf` |
-| `launcher/bindings.kt` | `keys` | `LauncherAction`, `LauncherGroups` |
+| `browser/bind.kt`, `explorer/bindingspage.kt` | `settings`: `BindLayer(action, bindings)`, `BindingsPage` | prism's bind a key to an action, a pin or a drive, and say which windows hear it and what it overrides there (`Keymap`, `Clash`). The library's bind an action of one set. Moving means giving the library's page what it shows beside a key as a parameter. |
+| `explorer/settings.kt`, `settingsframe.kt`, `settingsview.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages | prism's tabs and pages would be pages given to the library's frame; `settingsframe.kt` asks its root for the keyboard by hand, which the library's `keyboardHome` does. |
+| `preferences/store.kt` | `settings`: `PreferenceFile.open(format, file)`, `JsonFormat` | prism's format reads what older versions wrote (`typography.listing`); the library's has nowhere to say so yet. |
+| `browser/view.kt`, `host.kt` | `keys`: `HearingKeys(bindings, modal, focus, onAction)`, `heardAs`, `typedIn` | prism's view reads its keys part by part and puts the keyboard where it belongs itself (the listing, the name to save under). `HearingKeys` would replace that with one place that is told where the keyboard is. |
 
 `tools/migrate.py --split` and `--unresolved` are for this: an import of a name prism still declares is left
 alone, and what a file used of its own package that left is imported from the library that has it.
