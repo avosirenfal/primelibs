@@ -319,7 +319,7 @@ class WindowTest {
 	}
 
 	@Test
-	fun aKeyIsGivenToTheContentAsTheKeyBeforeItLeftIt_ComposedAgainThoughNoFrameCameBetween() {
+	fun aKeyFindsComposedWhatTheKeyBeforeItChanged_ThoughNoFrameCameBetween() {
 		assumeTrue(
 			System.getProperty("window.display") != null,
 			"needs a display: -Pwindow.display",
