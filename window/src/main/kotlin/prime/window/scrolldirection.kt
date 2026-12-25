@@ -1,0 +1,11 @@
+package prime.window
+
+/**
+ * Which way a turn of the wheel, or a swipe on a touchpad, moves what is under the pointer: as the system is set (on
+ * a Mac, natural scrolling where it is on, which the system gives every application as it is), or the other way. A
+ * window is told by what it is composed within ([LocalScrollDirection]).
+ */
+enum class ScrollDirection {
+	AsTheSystem,
+	Reversed,
+}

@@ -54,5 +54,8 @@ include(
 	":dbus",
 	":ebpf",
 	":ebpf-loader",
+	// Windows, and what a window needs of its desktop.
+	":window",
+	":appearance",
 	":ktlint-rules",
 )
