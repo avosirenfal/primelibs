@@ -64,7 +64,12 @@ data class FileKind(
 	init {
 		require(name.isNotBlank()) { "a kind of file has a name to be listed by" }
 		// What SDL takes an extension to be: letters, digits, `-`, `_` and `.`, and none of what parts its list.
-		require(extensions.all { it.isNotEmpty() && it.all(::extensionCharacter) && !it.startsWith(".") }) {
+		require(
+			extensions.all {
+				it.isNotEmpty() && it.all(::extensionCharacter) &&
+					!it.startsWith(".")
+			},
+		) {
 			"extensions are written without the dot, of letters, digits, '-', '_' and '.': $extensions"
 		}
 	}
@@ -103,7 +108,8 @@ suspend fun NativeWindow.chooseFiles(
 	title: String,
 	from: Path? = null,
 	kinds: PersistentList<FileKind> = persistentListOf(),
-): Choice<PersistentList<Path>> = asked(SDL_FILEDIALOG_OPENFILE, title, from, kinds, many = true)
+): Choice<PersistentList<Path>> =
+	asked(SDL_FILEDIALOG_OPENFILE, title, from, kinds, many = true)
 
 /**
  * The user asked where to save a file, of one of [kinds], in a dialog over this window titled [title] and opened at
@@ -128,9 +134,13 @@ private fun Choice<PersistentList<Path>>.one(): Choice<Path> =
  * What a dialog's answer says: [names] is what SDL gave its callback, the paths chosen, none where the user chose
  * nothing, and null where no dialog was shown ([failure] then says why, where SDL does).
  */
-internal fun choiceOf(names: List<String>?, failure: String?): Choice<PersistentList<Path>> =
+internal fun choiceOf(
+	names: List<String>?,
+	failure: String?,
+): Choice<PersistentList<Path>> =
 	when {
-		names == null -> Choice.Unavailable(failure?.takeIf { it.isNotBlank() } ?: "No dialog could be shown")
+		names == null ->
+			Choice.Unavailable(failure?.takeIf { it.isNotBlank() } ?: "No dialog could be shown")
 		names.isEmpty() -> Choice.Cancelled
 		else ->
 			try {
@@ -154,7 +164,11 @@ private suspend fun NativeWindow.asked(
 			lateinit var callback: SDL_DialogFileCallback
 
 			val texts = ArrayList<ByteBuffer>()
-			val filters = kinds.takeIf { it.isNotEmpty() }?.let { SDL_DialogFileFilter.calloc(it.size) }
+			val filters =
+				kinds
+					.takeIf {
+						it.isNotEmpty()
+					}?.let { SDL_DialogFileFilter.calloc(it.size) }
 
 			fun text(of: String): ByteBuffer = MemoryUtil.memUTF8(of).also(texts::add)
 

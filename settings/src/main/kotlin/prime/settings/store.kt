@@ -1,12 +1,12 @@
 package prime.settings
 
-import prime.platform.OwnFolders
-import prime.stored.JsonFormat
-import prime.stored.Stored
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.serialization.KSerializer
+import prime.platform.OwnFolders
+import prime.stored.JsonFormat
+import prime.stored.Stored
 
 /*
  * Where the preferences are kept, and how a change reaches every window. They are a value kept in a file

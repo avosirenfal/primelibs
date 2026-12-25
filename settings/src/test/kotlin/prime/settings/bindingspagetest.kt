@@ -21,11 +21,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
-import prime.keys.Bindings
-import prime.keys.Finding
-import prime.keys.Hearing
-import prime.keys.Rebinding
-import prime.ui.PrimeTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,6 +28,11 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.keys.Bindings
+import prime.keys.Finding
+import prime.keys.Hearing
+import prime.keys.Rebinding
+import prime.ui.PrimeTheme
 
 /**
  * The page that rebinds keys as a player rebinds a game's: a binding clicked waits, and the next chord pressed, a key

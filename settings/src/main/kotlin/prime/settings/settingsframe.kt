@@ -14,6 +14,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
 import prime.keys.Chord
 import prime.keys.Keyboard
 import prime.keys.Rebinding
@@ -22,10 +24,8 @@ import prime.keys.isPrimaryPressed
 import prime.keys.keyboardHome
 import prime.keys.mouseChords
 import prime.ui.ApplyFoot
-import prime.ui.NavigationFrame
 import prime.ui.Glyph
-import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.toPersistentList
+import prime.ui.NavigationFrame
 
 /*
  * What every window of settings is: its pages listed down the left, the one chosen beside them, and along the bottom

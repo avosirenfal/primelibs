@@ -16,6 +16,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeBytes
+import kotlin.math.abs
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Image
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import prime.decoration.Decorations
 import prime.decoration.Edit
 import prime.decoration.Inlay
@@ -35,15 +44,6 @@ import prime.ui.LocalMotion
 import prime.ui.LocalPalette
 import prime.ui.Palette
 import prime.ui.renderedPng
-import java.nio.file.Path
-import kotlin.io.path.createDirectories
-import kotlin.io.path.writeBytes
-import kotlin.math.abs
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Image
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
 
 /**
  * The editor as it is drawn, in both palettes: headless, and what was drawn looked at pixel by pixel where what should

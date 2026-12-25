@@ -1,12 +1,12 @@
 package prime.window
 
-import prime.concurrent.Guarded
-import prime.concurrent.Published
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.invoke.MethodHandles
+import prime.concurrent.Guarded
+import prime.concurrent.Published
 
 /*
  * Other applications' windows, as wlr-foreign-toplevel-management tells of them: what [OpenWindows] is on Wayland.

@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import prime.decoration.Decorations
 import prime.decoration.Step
 import prime.decoration.through
@@ -16,9 +19,6 @@ import prime.text.characterBefore
 import prime.text.wordAfter
 import prime.text.wordAt
 import prime.text.wordBefore
-import kotlin.time.ComparableTimeMark
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeSource
 
 /*
  * What is done in the editor, and what its caller is told of it: the text it shows, which is the caller's with the

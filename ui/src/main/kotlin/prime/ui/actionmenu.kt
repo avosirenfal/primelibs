@@ -43,9 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-import kotlinx.collections.immutable.toPersistentList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 
 /*
  * A result's actions, as a menu over it: what Listary shows for the right arrow on a result, and Raycast in its

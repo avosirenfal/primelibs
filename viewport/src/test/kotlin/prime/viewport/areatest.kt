@@ -101,7 +101,8 @@ class AreaTest {
 
 	/** Whether the pixel at [at] of the area is the square's red. */
 	private fun ComposeUiTest.red(at: Offset): Boolean =
-		onNodeWithTag("area").captureToImage().toPixelMap()[at.x.toInt(), at.y.toInt()] == Color.Red
+		onNodeWithTag("area").captureToImage().toPixelMap()[at.x.toInt(), at.y.toInt()] ==
+			Color.Red
 
 	@Test
 	fun whatIsDrawnIsWhereTheViewportPutsIt() =

@@ -1,14 +1,14 @@
 package prime.settings
 
 import androidx.compose.runtime.Immutable
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentMap
 import prime.keys.Bindable
 import prime.keys.Bindings
 import prime.keys.Hearing
 import prime.keys.Keyboard
 import prime.keys.Rebinding
 import prime.ui.Edits
-import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.PersistentMap
 
 /*
  * The preferences as their window edits them, as one immutable value: the preferences as the user has made them

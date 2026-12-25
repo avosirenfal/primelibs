@@ -49,9 +49,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import prime.decoration.Decorations
-import prime.values.Handle
-import prime.values.Value
 import prime.text.Rope
 import prime.text.Selection
 import prime.ui.LocalMotion
@@ -62,9 +63,8 @@ import prime.ui.ScrollbarBelow
 import prime.ui.ScrollbarBeside
 import prime.ui.Space
 import prime.ui.wheelScrolled
-import kotlin.math.ceil
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
+import prime.values.Handle
+import prime.values.Value
 
 /*
  * The text editor: a composable that shows a text and says what the user did to it.

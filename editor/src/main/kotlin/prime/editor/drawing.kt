@@ -17,15 +17,15 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.Paragraph
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import prime.decoration.Edit
 import prime.decoration.Underline
 import prime.text.Selection
 import prime.ui.Palette
 import prime.ui.Radius
 import prime.ui.Space
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /*
  * The editor painted, from back to front: the band behind the caret's line; what is painted behind stretches of the

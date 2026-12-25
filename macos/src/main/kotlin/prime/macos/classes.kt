@@ -4,7 +4,7 @@ import java.lang.foreign.MemoryLayout
 import java.lang.foreign.ValueLayout
 
 /*
- * The classes prime sends messages to, and every method of each that it sends: the whole of what prime asks of
+ * The classes the program sends messages to, and every method of each that it sends: the whole of what the program asks of
  * Objective-C, in one place. A method is called through its value here and no other way, and a test on a Mac compares
  * each with the runtime's own account of it.
  */

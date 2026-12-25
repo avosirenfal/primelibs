@@ -2,13 +2,13 @@ package prime.decoration
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import prime.text.Change
-import prime.text.Rope
 import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.text.Change
+import prime.text.Rope
 
 class DecorationsTest {
 	private val red = Look(color = Color.Red)

@@ -17,7 +17,7 @@ import prime.ffi.StructType
  * from there: it follows the pointer, asks the application under it what it would do, and says how it ended.
  *
  * A session asks its source what may be done with what is dragged, and tells it the end; the source is an object of a
- * class made here for it. A move is the target's to make, as on every platform: prime is told only how the drag ended.
+ * class made here for it. A move is the target's to make, as on every platform: the program is told only how the drag ended.
  */
 
 /** An `NSPoint`, which AppKit passes by value: x, then y. */

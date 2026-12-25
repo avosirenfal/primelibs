@@ -6,11 +6,11 @@ package prime.ebpf
  *
  * The C includes nothing. Every type it needs it declares: the kernel's own structures as the subsets the program
  * reads (with `preserve_access_index`, so each access carries a CO-RE relocation and the kernel's real offsets are
- * used at load time), the records as the layout prime worked out, and the helpers as pointers at the numbers the
+ * used at load time), the records as the layout the program worked out, and the helpers as pointers at the numbers the
  * kernel knows them by. So the build needs no kernel headers and no vmlinux.h, only a clang with the BPF target.
  *
  * Each record's layout is asserted where it is declared, so the C compiler itself confirms the offsets and the size
- * that prime computed and the host decodes by: if the two ever disagreed, the compile would stop at the assertion
+ * that the program computed and the host decodes by: if the two ever disagreed, the compile would stop at the assertion
  * rather than the host reading the wrong bytes.
  */
 
@@ -30,7 +30,8 @@ val Program.fileName: String get() = "$name.bpf.c"
 private fun emit(program: Program): String {
 	val lines = ArrayList<String>()
 
-	lines += "/* ${program.name}: generated from prime's Kotlin eBPF DSL. Do not edit. */"
+	lines +=
+		"/* ${program.name}: generated from the program's Kotlin eBPF DSL. Do not edit. */"
 	lines += PRELUDE
 	lines += ""
 	lines += "char LICENSE[] SEC(\"license\") = \"${program.license.text}\";"
@@ -50,7 +51,7 @@ private fun emit(program: Program): String {
 	}
 	for (group in program.enums) {
 		lines += ""
-		lines += "/* ${group.cPrefix.lowercase()}, as prime's own enum has it */"
+		lines += "/* ${group.cPrefix.lowercase()}, as the program's own enum has it */"
 		for (entry in group.entries)
 			lines += "#define ${cCode(entry)} ${entry.ordinal}"
 	}
@@ -118,7 +119,7 @@ private val PRELUDE =
 	)
 
 /**
- * A record, with the padding C would insert written out as fields of its own, and the layout prime computed
+ * A record, with the padding C would insert written out as fields of its own, and the layout the program computed
  * asserted against the one the C compiler computes.
  */
 private fun emitRecord(record: Record<*>): List<String> {
@@ -136,13 +137,13 @@ private fun emitRecord(record: Record<*>): List<String> {
 	lines += "};"
 	lines +=
 		"_Static_assert(sizeof(struct ${record.cName}) == ${layout.sizeBytes}, " +
-		"\"${record.cName}: the size prime computed\");"
+		"\"${record.cName}: the size the program computed\");"
 	for (field in record.fields)
 		lines +=
 			"_Static_assert(__builtin_offsetof(struct ${record.cName}, ${field.cName}) == " +
 			"${layout.offsetOf(
 				field,
-			)}, \"${record.cName}.${field.cName}: the offset prime computed\");"
+			)}, \"${record.cName}.${field.cName}: the offset the program computed\");"
 
 	return lines
 }

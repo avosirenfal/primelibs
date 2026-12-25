@@ -148,7 +148,10 @@ fun HearingKeys(
 		LocalBindings provides bindings,
 		LocalKeyboardFocus provides focus,
 	) {
-		Box(modifier.keyboardHome().hearing(bindings, focus, modal, onAction), content = content)
+		Box(
+			modifier.keyboardHome().hearing(bindings, focus, modal, onAction),
+			content = content,
+		)
 	}
 }
 

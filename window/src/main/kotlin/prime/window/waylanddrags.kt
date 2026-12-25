@@ -5,8 +5,6 @@ import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import prime.concurrent.Guarded
-import prime.concurrent.Published
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.MemorySegment
@@ -14,6 +12,8 @@ import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.invoke.MethodHandles
 import kotlin.math.ceil
+import prime.concurrent.Guarded
+import prime.concurrent.Published
 
 /*
  * Drags out of a window on Wayland, by Wayland's own drag and drop: a `wl_data_source` offering what is dragged, as

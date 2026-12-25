@@ -8,9 +8,9 @@ import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
-import prime.platform.Os
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toPersistentMap
+import prime.platform.Os
 
 /*
  * How a platform's keyboard is used. A shortcut on Linux and Windows is made with Ctrl (Ctrl+C), and on macOS with

@@ -23,5 +23,6 @@ dependencies {
 	testImplementation(project(":editor"))
 	testImplementation(project(":viewport"))
 	testImplementation(project(":treeview"))
+	testImplementation(project(":gpu"))
 	testImplementation(testFixtures(project(":values")))
 }

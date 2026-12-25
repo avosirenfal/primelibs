@@ -1,11 +1,11 @@
 package prime.window
 
-import prime.ffi.signaturesBeside
 import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import prime.ffi.signaturesBeside
 
 /**
  * The window module's native functions as they are declared: each a signature, read as binding reads it, anywhere;

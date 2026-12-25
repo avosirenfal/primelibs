@@ -7,7 +7,7 @@ import prime.decoration.Underline
 
 /*
  * The colours of a language: how each kind of token looks. A theme says so of every kind (it is made from a function
- * of them all), and the two here are made to be read on the prime's own light and dark surfaces: each hue far
+ * of them all), and the two here are made to be read on the program's own light and dark surfaces: each hue far
  * enough from the text's colour to be told from it, and none bright enough to be louder than what it colours.
  */
 

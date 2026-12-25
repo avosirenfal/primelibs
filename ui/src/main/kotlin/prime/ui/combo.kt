@@ -53,9 +53,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import prime.window.WindowLocals
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
+import prime.window.WindowLocals
 
 /*
  * A combo box: a field that shows what is chosen, and a list that opens under it, as a desktop's editable drop-down is.

@@ -1,8 +1,8 @@
 package prime.platform
 
 import java.nio.file.Path
-import org.junit.jupiter.api.Assertions.assertEquals
 import kotlin.test.assertFailsWith
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class FoldersTest {
@@ -49,7 +49,13 @@ class FoldersTest {
 	@Test
 	fun macOSsAreTheLibrarysAndTheUsersTemporaryFolder() {
 		val folders =
-			OwnFolders.of(Program("prime"), Os.MacOS, mapOf("TMPDIR" to "/var/folders/xy/abc/T/"), home, null)
+			OwnFolders.of(
+				Program("prime"),
+				Os.MacOS,
+				mapOf("TMPDIR" to "/var/folders/xy/abc/T/"),
+				home,
+				null,
+			)
 
 		assertEquals(
 			OwnFolder(
@@ -85,7 +91,7 @@ class FoldersTest {
 			OwnFolders
 				.of(
 					Program("prime"),
-				Os.MacOS,
+					Os.MacOS,
 					mapOf("TMPDIR" to "/tmp/nix-shell"),
 					home,
 					Path.of("/var/folders/xy/abc/T"),

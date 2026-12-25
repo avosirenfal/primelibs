@@ -6,7 +6,7 @@ package prime.ebpf
  * record it was declared for and nothing else, and the host decodes it by that record's own layout.
  */
 
-/** The kinds of map prime uses, by the number the kernel knows each by and the name its definition carries. */
+/** The kinds of map the program uses, by the number the kernel knows each by and the name its definition carries. */
 enum class MapKind(
 	val id: Int,
 	val cName: String,

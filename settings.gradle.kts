@@ -69,7 +69,7 @@ include(
 	// Other parts drawn on a canvas of their own.
 	":viewport",
 	":treeview",
-	":voxelpreview",
+	":gpu",
 	// What is checked of all of them together, and the rules of the lint: neither is a library.
 	":checks",
 	":ktlint-rules",

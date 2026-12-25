@@ -1,13 +1,13 @@
 package prime.ui
 
-import prime.ffi.KeepsErrno
-import prime.ffi.Library
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
+import prime.ffi.KeepsErrno
+import prime.ffi.Library
 
 internal fun interface XOpenDisplay {
 	operator fun invoke(name: MemorySegment): MemorySegment

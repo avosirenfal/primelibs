@@ -1,9 +1,5 @@
 package prime.window
 
-import prime.ffi.KeepsErrno
-import prime.ffi.Library
-import prime.ffi.lastErrno
-import prime.concurrent.Guarded
 import java.io.ByteArrayOutputStream
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
@@ -18,6 +14,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
+import prime.concurrent.Guarded
+import prime.ffi.KeepsErrno
+import prime.ffi.Library
+import prime.ffi.lastErrno
 
 /*
  * What is on the clipboard on Wayland, read by the program itself: a `wl_data_device` of its own on the seat, told of each

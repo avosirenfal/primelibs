@@ -198,7 +198,7 @@ class HotKey private constructor(
 		private const val KEYBOARD = 0x6B657962
 		private const val HOT_KEY_PRESSED = 5
 
-		/** prime's signature, 'prsm'. */
+		/** The program's signature, 'prsm'. */
 		private const val SIGNATURE = 0x7072736D
 
 		/** `eventHotKeyExistsErr`: another has the key. */
@@ -247,7 +247,7 @@ class HotKey private constructor(
 				arena.close()
 
 				return HotKeyRegistered.Refused(
-					"the system would not tell prime of its keys (error $installed)",
+					"the system would not tell the program of its keys (error $installed)",
 				)
 			}
 
@@ -330,7 +330,7 @@ internal fun interface PthreadMainNp {
 
 /**
  * AppKit's own thread, the process's first, on which alone a window may be made. Work is done there: at once, where
- * this is that thread (as prime's windows' thread is, started on the first thread); and otherwise handed to its
+ * this is that thread (as the program's windows' thread is, started on the first thread); and otherwise handed to its
  * queue and waited for, which needs that thread to be running its loop (as it is under `java` started the usual way,
  * whose first thread does nothing else).
  */
@@ -498,8 +498,8 @@ class Panel internal constructor(
 }
 
 /*
- * Whether prime is in the Dock and ⌘Tab: an application of the usual kind while a window of the usual kind is open
- * (an explorer's, a picker's, the preferences), with prime's own icon there, and an accessory otherwise, as a daemon
+ * Whether the program is in the Dock and ⌘Tab: an application of the usual kind while a window of the usual kind is open
+ * (an explorer's, a picker's, the preferences), with the program's own icon there, and an accessory otherwise, as a daemon
  * and a launcher are: no Dock icon of `java`'s, nothing to switch to.
  */
 object Dock {
@@ -507,7 +507,7 @@ object Dock {
 	private const val REGULAR = 0L
 	private const val ACCESSORY = 1L
 
-	/** prime brought in front of the other applications, with the windows it has. */
+	/** The program brought in front of the other applications, with the windows it has. */
 	fun forward() {
 		ObjC.pooled {
 			NSApplication.activateIgnoringOtherApps(NSApplication.sharedApplication(), true)
@@ -515,7 +515,7 @@ object Dock {
 	}
 
 	/**
-	 * prime an application of the usual kind, in the Dock, before a window of the usual kind is made: an application
+	 * The program an application of the usual kind, in the Dock, before a window of the usual kind is made: an application
 	 * with no place in the Dock has its windows shown on the Space in front, a full-screen application's included,
 	 * where an application with one has them on a desktop's Space, as every other application's are.
 	 */
@@ -525,7 +525,7 @@ object Dock {
 		}
 	}
 
-	/** prime in the Dock, with [icon] (an image's bytes: SVG, PNG) as its icon, where [shown]; out of it where not. */
+	/** The program in the Dock, with [icon] (an image's bytes: SVG, PNG) as its icon, where [shown]; out of it where not. */
 	fun shown(shown: Boolean, icon: ByteArray?) {
 		ObjC.pooled {
 			val application = NSApplication.sharedApplication()

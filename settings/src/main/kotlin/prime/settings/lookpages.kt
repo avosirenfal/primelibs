@@ -9,8 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlinx.collections.immutable.toPersistentList
 import prime.appearance.Theme
-import prime.window.ScrollDirection
 import prime.ui.Card
 import prime.ui.Changer
 import prime.ui.LocalType
@@ -27,8 +28,7 @@ import prime.ui.TextPart
 import prime.ui.Typography
 import prime.ui.systemFontFamilies
 import prime.ui.tabular
-import kotlin.math.roundToInt
-import kotlinx.collections.immutable.toPersistentList
+import prime.window.ScrollDirection
 
 /*
  * The pages that set how every window looks and is scrolled ([Look]). Each is made of the layouts every window of the

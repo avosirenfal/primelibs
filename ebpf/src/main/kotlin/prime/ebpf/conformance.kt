@@ -1,7 +1,7 @@
 package prime.ebpf
 
 /*
- * The declarations against the kernel. The DSL says what prime believes the kernel holds; BTF says what it really
+ * The declarations against the kernel. The DSL says what the program believes the kernel holds; BTF says what it really
  * holds. This compares the two and gives back what differs, as data, so the loader can refuse a program and name
  * the field or the signature that moved rather than let it read the wrong bytes or fail in the verifier with
  * nothing to go on.

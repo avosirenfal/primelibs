@@ -1,5 +1,13 @@
 package prime.appearance
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.Serializable
 import prime.dbus.BusName
 import prime.dbus.Code
 import prime.dbus.Connection
@@ -10,14 +18,6 @@ import prime.dbus.Reply
 import prime.dbus.Variant
 import prime.dbus.method
 import prime.dbus.signal
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.serialization.Serializable
 
 /*
  * The desktop's appearance, as the portal reports it: the colour scheme the user prefers (`org.freedesktop.appearance`

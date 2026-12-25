@@ -1,10 +1,10 @@
 package prime.window
 
-import prime.values.Value
 import java.nio.file.Path
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 import org.lwjgl.system.Platform
+import prime.values.Value
 
 /*
  * The graphics devices a computer has, and why the program's windows are, or are not, drawn on each. Drawing on a GPU takes

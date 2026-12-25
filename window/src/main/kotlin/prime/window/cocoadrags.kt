@@ -1,9 +1,9 @@
 package prime.window
 
-import prime.macos.FileDrags
 import java.net.URI
 import java.nio.file.Path
 import kotlin.coroutines.EmptyCoroutineContext
+import prime.macos.FileDrags
 
 /**
  * Drags by a Mac's own protocol: files carried by an AppKit dragging session (macos/drags.kt), out to other

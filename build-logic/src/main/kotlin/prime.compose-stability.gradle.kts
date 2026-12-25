@@ -22,7 +22,13 @@ val own =
 		.takeIf { it.asFile.isFile }
 
 /** The files Compose is told by. */
-val told = objects.fileCollection().from(libraries.flatMap { it.output }, listOfNotNull(own))
+val told =
+	objects.fileCollection().from(
+		libraries.flatMap {
+			it.output
+		},
+		listOfNotNull(own),
+	)
 
 composeCompiler {
 	stabilityConfigurationFiles.add(libraries.flatMap { it.output })

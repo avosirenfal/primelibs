@@ -41,7 +41,9 @@ dependencies {
 	// name where it is a program's, which is given the module by including the libraries' build.
 	add(
 		houseRules.name,
-		findProject(":ktlint-rules")?.let { project(it.path) } ?: "dev.primelibs:ktlint-rules:+",
+		findProject(
+			":ktlint-rules",
+		)?.let { project(it.path) } ?: "dev.primelibs:ktlint-rules:+",
 	)
 }
 

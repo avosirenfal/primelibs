@@ -20,14 +20,14 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 import prime.keys.Bindable
 import prime.keys.Bindings
 import prime.keys.Chord
 import prime.keys.Scope
 import prime.ui.PrimeTheme
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Test
 
 /**
  * The window that binds a key to one action: the key pressed in it offered, what else has it said to lose it, one the

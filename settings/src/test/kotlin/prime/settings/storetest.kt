@@ -1,13 +1,5 @@
 package prime.settings
 
-import prime.appearance.Theme
-import prime.platform.Os
-import prime.platform.Program
-import prime.platform.OwnFolders
-import prime.stored.Loaded
-import prime.window.ScrollDirection
-import prime.ui.ScrollSpeed
-import prime.ui.TextPart
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
@@ -22,6 +14,14 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import prime.appearance.Theme
+import prime.platform.Os
+import prime.platform.OwnFolders
+import prime.platform.Program
+import prime.stored.Loaded
+import prime.ui.ScrollSpeed
+import prime.ui.TextPart
+import prime.window.ScrollDirection
 
 /**
  * The preferences' file: written whole, defaults too, from the first; read leniently; one that cannot be read kept

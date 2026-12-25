@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeBytes
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import prime.appearance.Theme
 import prime.keys.Finding
 import prime.keys.Rebinding
@@ -16,11 +21,6 @@ import prime.ui.Palette
 import prime.ui.ScrollSpeed
 import prime.ui.TextPart
 import prime.ui.renderedPng
-import java.nio.file.Path
-import kotlin.io.path.createDirectories
-import kotlin.io.path.writeBytes
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
 
 /**
  * The preferences window, drawn headless in both palettes, as large as a window of settings: each of the pages every

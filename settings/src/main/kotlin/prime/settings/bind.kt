@@ -34,6 +34,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
 import prime.keys.Bindable
 import prime.keys.Bindings
 import prime.keys.Chord
@@ -50,8 +52,6 @@ import prime.ui.Modal
 import prime.ui.Radius
 import prime.ui.Space
 import prime.ui.Tip
-import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.toPersistentList
 
 /*
  * The window that binds a key to one action, wherever one is bound apart from the page that binds them all (from a

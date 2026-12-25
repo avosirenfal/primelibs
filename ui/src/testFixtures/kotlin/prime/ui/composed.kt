@@ -38,7 +38,10 @@ data class Composed(
  * The tracer is the whole JVM's, and is put back to none after: tests that measure are not to run at once.
  */
 @OptIn(InternalComposeTracingApi::class)
-fun <T> composedDuring(of: List<String> = listOf("prime."), during: () -> T): Pair<T, Composed> {
+fun <T> composedDuring(
+	of: List<String> = listOf("prime."),
+	during: () -> T,
+): Pair<T, Composed> {
 	val counts = ConcurrentHashMap<String, Int>()
 
 	Composer.setTracer(

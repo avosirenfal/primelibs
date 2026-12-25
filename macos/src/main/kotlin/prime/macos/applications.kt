@@ -47,7 +47,7 @@ enum class ActivationPolicy {
 
 	/**
 	 * In no Dock and with no menu bar of its own, but with windows when it wants them (`LSUIElement`): an application
-	 * of the menu bar's (Rectangle), or prime's daemon; and an application's helpers, which have none.
+	 * of the menu bar's (Rectangle), or the program's daemon; and an application's helpers, which have none.
 	 */
 	Accessory,
 

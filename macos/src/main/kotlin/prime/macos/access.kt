@@ -8,7 +8,7 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 
 /*
- * What macOS lets prime read. Since Mojave, some of a user's own folders (Mail's, Safari's, Messages', the TCC database
+ * What macOS lets the program read. Since Mojave, some of a user's own folders (Mail's, Safari's, Messages', the TCC database
  * that records what each application is allowed) are kept from every program the user has not given Full Disk Access,
  * in System Settings › Privacy & Security; and Desktop, Documents and Downloads are asked about one by one. An index of
  * every file needs Full Disk Access, and what is refused without it is said, with how to give it.
@@ -17,7 +17,7 @@ import java.nio.file.Path
  * terminal, the terminal's. Whether it is given is known by reading a file only a program with it may read.
  */
 
-/** Whether prime has Full Disk Access. */
+/** Whether the program has Full Disk Access. */
 enum class DiskAccess {
 	Granted,
 	Refused,
@@ -84,18 +84,18 @@ fun protectedFolders(home: Path = Path.of(System.getProperty("user.home"))): Lis
 		// In a list: a path is itself a sequence of its names, and added bare, its names are what is added.
 		listOf(Path.of("/Volumes"))
 
-/** What is said where prime has no Full Disk Access: what it leaves out, and how to give it. */
+/** What is said where the program has no Full Disk Access: what it leaves out, and how to give it. */
 const val FULL_DISK_ACCESS_REFUSED =
-	"prime has no Full Disk Access, so the index leaves out the folders macOS would ask " +
+	"This program has no Full Disk Access, so it leaves out the folders macOS would ask " +
 		"you about one by one (Desktop, Documents, Downloads, Pictures, Movies, Music, " +
 		"iCloud Drive, other applications' data), and reads them as soon as it is given. " +
 		"To give it: System Settings › Privacy & Security › Full Disk Access, and turn " +
-		"prime on (run from a terminal, the terminal; run by Gradle, the program that " +
+		"this program on (run from a terminal, the terminal; run by Gradle, the program that " +
 		"started Gradle's daemon). `open \"$FULL_DISK_ACCESS_SETTINGS\"` opens the page."
 
-/** What a folder macOS keeps from prime is said to be, in place of "Operation not permitted". */
+/** What a folder macOS keeps from the program is said to be, in place of "Operation not permitted". */
 const val FOLDER_REFUSED =
-	"macOS keeps this folder from prime. To let prime read it, and every other folder " +
+	"macOS keeps this folder from this program. To let it read it, and every other folder " +
 		"without asking, give it Full Disk Access: System Settings › Privacy & Security › " +
 		"Full Disk Access."
 

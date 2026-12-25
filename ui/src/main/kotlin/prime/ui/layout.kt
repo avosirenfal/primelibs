@@ -57,10 +57,10 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import prime.window.WindowLocals
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import prime.window.WindowLocals
 
 /*
  * How the program's windows are laid out, as parts that space themselves: a page and its sections; a card, which sets a line

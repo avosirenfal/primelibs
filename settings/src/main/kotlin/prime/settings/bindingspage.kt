@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
 import prime.keys.Bindable
 import prime.keys.Chord
 import prime.keys.Finding
@@ -78,8 +80,6 @@ import prime.ui.Radius
 import prime.ui.Space
 import prime.ui.ToolButton
 import prime.window.WindowLocals
-import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.toPersistentList
 
 /*
  * The page that rebinds keys, of whatever window has keys to rebind. Its actions are listed in the groups they

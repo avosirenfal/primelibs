@@ -36,9 +36,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import prime.macos.Dock
-import prime.macos.Panel
-import prime.values.Handle
 import java.awt.Cursor
 import java.lang.foreign.MemorySegment
 import java.nio.file.Path
@@ -151,6 +148,9 @@ import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_RESIZABLE
 import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_TRANSPARENT
 import org.lwjgl.sdl.SDL_Event
 import org.lwjgl.system.MemoryStack
+import prime.macos.Dock
+import prime.macos.Panel
+import prime.values.Handle
 
 /** The window something is drawn in: given to everything in it, as [LocalNativeWindow]. */
 val LocalNativeWindow = staticCompositionLocalOf<NativeWindow?> { null }

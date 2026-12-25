@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import prime.window.WindowLocals
 import kotlinx.collections.immutable.PersistentList
+import prime.window.WindowLocals
 
 /*
  * A button to pick one of many by: pressed, a list of them opens under it, with a field over it that has the keyboard

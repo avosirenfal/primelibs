@@ -1,15 +1,15 @@
 package prime.syntax
 
-import prime.decoration.Decorations
-import prime.decoration.Look
-import prime.decoration.Note
-import prime.decoration.Styled
-import prime.text.Rope
 import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.decoration.Decorations
+import prime.decoration.Look
+import prime.decoration.Note
+import prime.decoration.Styled
+import prime.text.Rope
 
 /** A text read, asked about, and read on from where it changed: always as one read from its start is. */
 class HighlightedTest {

@@ -11,6 +11,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.abs
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import prime.decoration.Decorations
 import prime.decoration.Edit
 import prime.decoration.Inlay
@@ -23,10 +27,6 @@ import prime.decoration.decorations
 import prime.decoration.lineMarks
 import prime.text.Rope
 import prime.text.Selection
-import kotlin.math.abs
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
 
 /**
  * What is drawn onto the text: how looks said of the same place come to one, what a note and a hint say when the

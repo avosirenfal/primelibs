@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentMap
 import prime.keys.Bindable
 import prime.keys.Chord
 import prime.keys.Keyboard
@@ -34,8 +36,6 @@ import prime.ui.TextPart
 import prime.ui.rememberChanger
 import prime.ui.rememberPart
 import prime.window.WindowLocals
-import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.PersistentMap
 
 /*
  * The preferences window. Its edits are one value ([Settings]) that the window replaces with each change and applies

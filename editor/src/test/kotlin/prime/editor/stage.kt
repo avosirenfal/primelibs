@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.sp
 import prime.decoration.Decorations
 import prime.text.Change
 import prime.text.Rope
-import prime.ui.PrimeTheme
 import prime.ui.Palette
+import prime.ui.PrimeTheme
 
 /**
  * A caller of the editor for a test to stand in: it keeps the text, makes each change it is told of to its own, and

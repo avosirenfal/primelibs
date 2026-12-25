@@ -47,11 +47,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import prime.text.Change
-import prime.text.Rope
-import prime.text.Selection
-import prime.ui.PrimeTheme
-import prime.ui.Palette
 import java.awt.Container
 import java.awt.event.InputEvent
 import kotlin.time.Duration.Companion.milliseconds
@@ -62,11 +57,16 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.text.Change
+import prime.text.Rope
+import prime.text.Selection
+import prime.ui.Palette
+import prime.ui.PrimeTheme
 import java.awt.event.KeyEvent as Awt
 
 /**
- * The editor with a caller around it that does what the prime will: keeps the text, makes each change it is told
- * of to its own text, and gives the editor that. It is composed headless, and typed at as the prime's window
+ * The editor with a caller around it that does what the program will: keeps the text, makes each change it is told
+ * of to its own text, and gives the editor that. It is composed headless, and typed at as the program's window
  * types (a key, and then what the key typed, told of apart), and as Compose's own tests do (a key that says its
  * character itself).
  */

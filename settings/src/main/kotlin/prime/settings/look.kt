@@ -1,11 +1,11 @@
 package prime.settings
 
-import prime.appearance.Theme
-import prime.window.ScrollDirection
-import prime.ui.ScrollSpeed
-import prime.ui.Typography
 import kotlin.math.abs
 import kotlinx.serialization.Serializable
+import prime.appearance.Theme
+import prime.ui.ScrollSpeed
+import prime.ui.Typography
+import prime.window.ScrollDirection
 
 /*
  * What every application sets of how its windows look and are scrolled, as one value its preferences hold: the Display

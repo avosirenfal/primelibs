@@ -24,6 +24,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.PersistentList
 import prime.keys.Chord
 import prime.keys.isPrimaryPressed
 import prime.stored.Stored
@@ -44,7 +45,6 @@ import prime.ui.zoomedByWheel
 import prime.window.NativeHandle
 import prime.window.NativeWindow
 import prime.window.Window
-import kotlinx.collections.immutable.PersistentList
 
 /*
  * The preferences window as an application opens it: its edits, kept while it is open and saved over the preferences

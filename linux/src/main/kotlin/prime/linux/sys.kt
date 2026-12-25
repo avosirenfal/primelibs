@@ -8,7 +8,7 @@ import prime.ffi.lastErrno
  * JVM may run code between a call and a read of errno that changes it), and the typed outcome of a call.
  */
 
-/** Why a system call failed: an errno, named when it is one prime meets. */
+/** Why a system call failed: an errno, named when it is one the program meets. */
 @JvmInline
 value class Errno(
 	val code: Int,

@@ -15,7 +15,7 @@ import prime.platform.Mount
 /*
  * The volumes mounted, as `getfsstat(2)` lists them, each a `struct statfs`. A Mac mounts a volume whole, so each
  * mount's root is `/`; its flags are said as `mount(8)` says them (`nobrowse`, `local`, `read-only`), and a volume
- * Finder does not show (`nobrowse`: the system's own under /System/Volumes, and devfs) is one prime leaves out too.
+ * Finder does not show (`nobrowse`: the system's own under /System/Volumes, and devfs) is one the program leaves out too.
  *
  * Since Catalina the system is two volumes: the sealed one at `/`, and the user's data at /System/Volumes/Data,
  * which `/Users`, `/Applications` and the rest of what is the user's are on, joined to `/` by firmlinks. The data
@@ -104,7 +104,7 @@ object MacMounts {
 /** Darwin's `dev_t`: the major number in the top 8 bits, the minor in the low 24. */
 fun devOf(dev: Int): Dev = Dev((dev ushr 24) and 0xFF, dev and 0xFFFFFF)
 
-/** The flags of a mount that prime tells apart, as `mount(8)` names them. */
+/** The flags of a mount that the program tells apart, as `mount(8)` names them. */
 enum class MountFlag(
 	val bit: Int,
 	val said: String,

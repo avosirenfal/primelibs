@@ -5,7 +5,7 @@ import java.lang.foreign.MemorySegment
 import prime.ffi.Library
 
 /*
- * Methods as values. A class prime sends messages to is an object ([ObjCClass]), and each method it is sent is a value
+ * Methods as values. A class the program sends messages to is an object ([ObjCClass]), and each method it is sent is a value
  * of that object, made from its selector and the kinds of what it takes and returns. A message with one argument is a
  * [Message1], and calling it takes the receiver and one value of that argument's Kotlin type; a class's own method
  * ([Static0]...) is called with no receiver, since its class is its receiver.
@@ -168,7 +168,7 @@ class Static2<A, B, R>(
 }
 
 /**
- * A class of Objective-C's that prime sends messages to: [name], in [framework]. Its methods are declared as values of
+ * A class of Objective-C's that the program sends messages to: [name], in [framework]. Its methods are declared as values of
  * the object that is it, each kept in [declared] as it is made.
  */
 sealed class ObjCClass(

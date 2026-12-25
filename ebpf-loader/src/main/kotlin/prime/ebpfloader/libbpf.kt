@@ -13,9 +13,9 @@ import prime.linux.CallState
 import prime.linux.Sys
 
 /*
- * libbpf through the FFM API: what prime needs of it and nothing more. libbpf opens an object clang compiled,
+ * libbpf through the FFM API: what the program needs of it and nothing more. libbpf opens an object clang compiled,
  * applies its CO-RE relocations against the running kernel's BTF, creates its maps, loads its programs through the
- * verifier and attaches them. Everything after that (reading a ring buffer, the counters, a table) prime does on
+ * verifier and attaches them. Everything after that (reading a ring buffer, the counters, a table) the program does on
  * the map's descriptor itself.
  *
  * An object, a program, a map and a link are libbpf's own structures, reached only through these pointers, so each

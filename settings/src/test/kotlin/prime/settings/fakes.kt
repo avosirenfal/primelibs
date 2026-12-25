@@ -17,6 +17,13 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import prime.keys.Bindable
 import prime.keys.Bindings
 import prime.keys.Chord
@@ -25,8 +32,6 @@ import prime.keys.Keyboard
 import prime.keys.Scope
 import prime.keys.defaultChords
 import prime.keys.typedIn
-import prime.values.PersistentListSerializer
-import prime.values.PersistentMapSerializer
 import prime.ui.Card
 import prime.ui.CardItem
 import prime.ui.Changer
@@ -39,13 +44,8 @@ import prime.ui.SettingRow
 import prime.ui.Switch
 import prime.ui.TextPart
 import prime.ui.rememberPart
-import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.PersistentMap
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.toPersistentList
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.UseSerializers
+import prime.values.PersistentListSerializer
+import prime.values.PersistentMapSerializer
 
 /*
  * An application as the tests have one: its actions, bound as an application's are; its preferences, which hold how

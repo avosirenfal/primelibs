@@ -24,13 +24,13 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import prime.platform.Os
-import prime.text.Selection
-import prime.ui.isPrimaryPressed
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import prime.platform.Os
+import prime.text.Selection
+import prime.ui.isPrimaryPressed
 
 /*
  * What the keyboard and the pointer do in the editor.

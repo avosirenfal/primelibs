@@ -9,7 +9,7 @@ import kotlin.io.path.readBytes
 
 /*
  * BTF: the kernel's own description of its types, which it publishes at /sys/kernel/btf/vmlinux. The DSL's
- * declarations say what prime believes the kernel holds; this reads what it really holds, so the two can be
+ * declarations say what the program believes the kernel holds; this reads what it really holds, so the two can be
  * compared before anything is loaded ([kernelMismatches]) and a renamed or retyped field is a named mismatch
  * rather than a wrong read at run time.
  *
@@ -75,7 +75,7 @@ class BtfMember internal constructor(
 	val type: Int,
 	/** Where it lies, in bits; a structure's members only. */
 	val bitOffset: Int,
-	/** Its width in bits when it is a bitfield, or 0: a field prime must not read with a plain load. */
+	/** Its width in bits when it is a bitfield, or 0: a field the program must not read with a plain load. */
 	val bitfieldBits: Int,
 ) {
 	val byteOffset: Int get() = bitOffset / 8

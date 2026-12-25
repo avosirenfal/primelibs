@@ -37,7 +37,7 @@ class EmitTest {
 
 	@Test
 	fun theLayoutIsWhatCComputes() {
-		// The emitted C asserts prime's offsets against __builtin_offsetof, so a compile that passes is the proof.
+		// The emitted C asserts the program's offsets against __builtin_offsetof, so a compile that passes is the proof.
 		compiled(sampleProgram())
 
 		val layout = Changed.layout

@@ -29,6 +29,12 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import prime.appearance.Theme
 import prime.keys.Bindable
 import prime.keys.HearingKeys
@@ -36,19 +42,13 @@ import prime.keys.Keyboard
 import prime.keys.KeyboardFocus
 import prime.keys.KeyboardPlace
 import prime.keys.LocalKeyboardFocus
-import prime.window.ScrollDirection
 import prime.stored.Stored
 import prime.ui.PrimeTheme
 import prime.ui.ScrollSpeed
 import prime.ui.TextPart
 import prime.ui.Typography
 import prime.ui.systemFontFamilies
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import prime.window.ScrollDirection
 
 /**
  * The preferences window as its user meets it, composed headless over an application's pages and clicked and typed at

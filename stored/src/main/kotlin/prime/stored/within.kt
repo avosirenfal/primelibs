@@ -66,7 +66,8 @@ class Within(
 			}
 
 		if (given.isAbsolute)
-			return null to Found.Refused("'$name' is not under $folder: give the file's name there")
+			return null to
+				Found.Refused("'$name' is not under $folder: give the file's name there")
 
 		val path = root.resolve(given).normalize()
 
@@ -105,7 +106,9 @@ class Within(
 
 		return when {
 			path == null -> refused!!
-			Files.isSymbolicLink(path) -> Found.Refused("'$name' is a link: nothing is written through one")
+			Files.isSymbolicLink(
+				path,
+			) -> Found.Refused("'$name' is a link: nothing is written through one")
 			!reallyWithin(path.parent) -> Found.Refused("'$name' is under a link out of $folder")
 			else -> Found.At(Place(path))
 		}
@@ -114,7 +117,8 @@ class Within(
 	/** Whether [directory], as far as it exists, is really under the folder: its nearest ancestor there is, through any links. */
 	private fun reallyWithin(directory: Path): Boolean {
 		val existing =
-			generateSequence(directory) { it.parent }.firstOrNull { Files.exists(it) } ?: return true
+			generateSequence(directory) { it.parent }.firstOrNull { Files.exists(it) }
+				?: return true
 
 		return try {
 			!Files.exists(root) || existing.toRealPath().startsWith(root.toRealPath())

@@ -30,7 +30,9 @@ import androidx.compose.ui.focus.onFocusChanged
  * [home] asks for it here at other times (a window that waits for a key brings the keyboard back to itself).
  */
 @Composable
-fun Modifier.keyboardHome(home: FocusRequester = remember { FocusRequester() }): Modifier {
+fun Modifier.keyboardHome(
+	home: FocusRequester = remember { FocusRequester() },
+): Modifier {
 	// Whether the keyboard is here or within: told as it moves, and watched by the one that brings it back, not by
 	// what is drawn, which is not composed again for it.
 	val held = remember { mutableStateOf(false) }

@@ -1,10 +1,10 @@
 package prime.decoration
 
-import prime.text.Rope
 import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.text.Rope
 
 class LineMarksTest {
 	private fun marks(before: String, after: String) =

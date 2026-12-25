@@ -1,7 +1,5 @@
 package prime.window
 
-import prime.ffi.Library
-import prime.ffi.Variadic
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -18,6 +16,8 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Surface
+import prime.ffi.Library
+import prime.ffi.Variadic
 
 /*
  * A window's pixels on Wayland, drawn by the CPU, with nothing copied: Skia draws into shared memory, which is handed

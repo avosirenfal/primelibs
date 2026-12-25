@@ -1,15 +1,5 @@
 package prime.settings
 
-import prime.appearance.Theme
-import prime.keys.Finding
-import prime.keys.Hearing
-import prime.keys.Keyboard
-import prime.keys.Slot
-import prime.window.ScrollDirection
-import prime.ui.Edits
-import prime.ui.FontChoice
-import prime.ui.ScrollSpeed
-import prime.ui.TextPart
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,6 +8,16 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.appearance.Theme
+import prime.keys.Finding
+import prime.keys.Hearing
+import prime.keys.Keyboard
+import prime.keys.Slot
+import prime.ui.Edits
+import prime.ui.FontChoice
+import prime.ui.ScrollSpeed
+import prime.ui.TextPart
+import prime.window.ScrollDirection
 
 /**
  * The preferences window's edits: only what was changed saved, over what the preferences are by then; what was

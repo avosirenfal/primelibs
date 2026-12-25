@@ -75,7 +75,9 @@ class HomeTest {
 
 	/** Ctrl+S pressed on the window, wherever its keyboard is: nothing is asked to take the keyboard first. */
 	private fun ComposeUiTest.save() {
-		onNodeWithTag("window").performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.S) } }
+		onNodeWithTag(
+			"window",
+		).performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.S) } }
 		waitForIdle()
 	}
 
@@ -140,7 +142,11 @@ class HomeTest {
 					Button()
 					BasicTextField(
 						named,
-						Modifier.typedIn().focusRequester(field).testTag("name").size(200.dp, 30.dp),
+						Modifier
+							.typedIn()
+							.focusRequester(field)
+							.testTag("name")
+							.size(200.dp, 30.dp),
 					)
 				}
 			}

@@ -1,8 +1,8 @@
 package prime.keys
 
-import prime.values.Value
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
+import prime.values.Value
 
 /*
  * The bindings as the window that binds keys edits them, as one immutable value: what is bound, and what the window

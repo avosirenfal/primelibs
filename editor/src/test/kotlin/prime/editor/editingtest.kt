@@ -2,6 +2,11 @@ package prime.editor
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import kotlin.random.Random
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import prime.decoration.Decorations
 import prime.decoration.Inlay
 import prime.decoration.Look
@@ -12,11 +17,6 @@ import prime.text.Rope
 import prime.text.Selection
 import prime.text.changed
 import prime.text.characterAt
-import kotlin.random.Random
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
 
 /**
  * The editor done to at random, by a user and by its caller at once, against a string that is only ever changed as

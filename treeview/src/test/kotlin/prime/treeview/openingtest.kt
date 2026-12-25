@@ -16,9 +16,9 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import prime.ui.PrimeTheme
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import prime.ui.PrimeTheme
 import prime.viewport.Viewport
 
 /** A node of the tree opened: clicked twice, or Enter with the keyboard on it. Once clicked, it is only picked. */

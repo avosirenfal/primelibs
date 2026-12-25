@@ -100,8 +100,9 @@ abstract class CompileBpf : DefaultTask() {
 			throw GradleException("no .bpf.c under $sourcesDir: the emitter wrote nothing")
 		if (!targetsBpf())
 			throw GradleException(
-				"the probes need a clang with the BPF target to compile, and '${clang.get()}' is not one: install clang, " +
-					"or name one with -Pprime.clang=PATH or \$PRIME_CLANG",
+				"the probes need a clang with the BPF target to compile, and " +
+					"'${clang.get()}' is not one: install clang, or name one with " +
+					"-Pprime.clang=PATH or \$PRIME_CLANG",
 			)
 
 		for (unit in units)

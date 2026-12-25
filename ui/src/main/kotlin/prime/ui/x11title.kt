@@ -2,10 +2,10 @@ package prime.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import prime.window.NativeHandle
-import prime.window.NativeWindow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import prime.window.NativeHandle
+import prime.window.NativeWindow
 
 /*
  * The title bar a window manager draws over a window, in its palette. On X11 an application draws only inside its

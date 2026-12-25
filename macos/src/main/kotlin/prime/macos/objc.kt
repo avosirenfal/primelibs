@@ -25,7 +25,7 @@ import prime.ffi.Library
  *
  * What a method answers is autoreleased unless its name says otherwise (`alloc`, `new`, `copy`): it lives until the
  * autorelease pool it was made in is drained. So objects are used inside [ObjC.pooled], which drains its own, and only
- * Kotlin's values (text, paths, numbers) leave it. No method prime calls takes a block.
+ * Kotlin's values (text, paths, numbers) leave it. No method the program calls takes a block.
  */
 
 /** An Objective-C object, by its address; nil for none. What is held here is not owned: nothing is released. */
@@ -100,7 +100,7 @@ data object Sel : Passed<String> {
 	override fun into(value: String): Any = ObjC.selector(value)
 
 	override fun out(raw: Any?): String =
-		throw UnsupportedOperationException("no method prime calls returns a selector")
+		throw UnsupportedOperationException("no method the program calls returns a selector")
 }
 
 /** `NSInteger`, `NSUInteger`, and the enumerations made of them. */

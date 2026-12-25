@@ -1,9 +1,9 @@
 package prime.syntax
 
-import prime.syntax.Kotlin.Open
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import prime.syntax.Kotlin.Open
 
 /*
  * Kotlin, as far as its colours go: its words, names, numbers, strings and comments, told apart a character at a

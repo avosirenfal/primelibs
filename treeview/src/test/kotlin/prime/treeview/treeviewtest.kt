@@ -37,16 +37,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import prime.keys.Chord
-import prime.keys.Trigger
-import prime.ui.PrimeTheme
-import prime.ui.Palette
+import kotlinx.collections.immutable.persistentSetOf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.keys.Chord
+import prime.keys.Trigger
+import prime.ui.Palette
+import prime.ui.PrimeTheme
 import prime.viewport.Viewport
-import kotlinx.collections.immutable.persistentSetOf
 
 /**
  * The tree as a user meets it: composed headless, then clicked, dragged, scrolled and typed at through Compose's own

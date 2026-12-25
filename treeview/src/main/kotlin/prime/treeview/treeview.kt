@@ -57,6 +57,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toPersistentSet
 import prime.keys.Chord
 import prime.keys.MouseButton
 import prime.keys.Trigger
@@ -74,17 +82,9 @@ import prime.ui.Type
 import prime.ui.felt
 import prime.ui.isPrimaryPressed
 import prime.ui.ring
+import prime.values.Handle
 import prime.viewport.Viewport
 import prime.viewport.wheeled
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import prime.values.Handle
-import kotlinx.collections.immutable.toPersistentSet
-import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.PersistentSet
 
 /*
  * The tree, drawn: one canvas that shows as much of a laid out forest (layout.kt) as a viewport (viewport.kt) has in
@@ -279,7 +279,10 @@ private class Given<K>(
 	val room: Size,
 ) {
 	/** What is chosen where nothing was said to be: the current node, which what is chosen next is added to. */
-	val chosen: PersistentSet<K> = selected.ifEmpty { listOfNotNull(current).toPersistentSet() }
+	val chosen: PersistentSet<K> =
+		selected.ifEmpty {
+			listOfNotNull(current).toPersistentSet()
+		}
 
 	/** Where the tree is drawn from, and so where everything the user does begins from: never wholly out of sight. */
 	val seen: Viewport = viewport.clampedTo(layout.bounds, room, KEPT_IN_SIGHT.value)
@@ -325,7 +328,13 @@ private class Given<K>(
 				}
 			Click.Through ->
 				key?.let { to ->
-					select(chosen.adding(to).addingAll(chosen.flatMap { from -> layout.between(from, to) }))
+					select(
+						chosen.adding(to).addingAll(
+							chosen.flatMap { from ->
+								layout.between(from, to)
+							},
+						),
+					)
 				}
 		}
 	}

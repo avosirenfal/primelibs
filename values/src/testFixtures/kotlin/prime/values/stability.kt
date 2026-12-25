@@ -52,8 +52,8 @@ class Stability(
 			?.filter { it.isNotEmpty() }
 			?.map(::File)
 			?: error(
-				"no `prime.stability.told`: the module is not built with prime.compose or prime.values, " +
-					"and no stability files were given",
+				"no `prime.stability.told`: the module is not built with prime.compose or " +
+					"prime.values, and no stability files were given",
 			),
 ) {
 	init {
@@ -282,7 +282,12 @@ class Stability(
 					}.flatMap { comparedByIdentity(name, it) }
 			}
 
-		return compared.filterNot { compared(it.type) }.map(Compared::toString).distinct().sorted()
+		return compared
+			.filterNot {
+				compared(it.type)
+			}.map(Compared::toString)
+			.distinct()
+			.sorted()
 	}
 
 	/**
@@ -314,23 +319,23 @@ class Stability(
 		val all = classes.keys.map(::load)
 
 		return all.filter { it.isAnnotationPresent(Value::class.java) }.flatMap { value ->
-				when {
-					!value.isInterface && !Modifier.isAbstract(value.modifiers) -> notValue(value)
-					value.isInterface &&
-						!value.isSealed &&
-						value.declaredMethods.count { Modifier.isAbstract(it.modifiers) } == 1 ->
-						listOf("${value.name} may be made from a lambda, which is no value")
-					else ->
-						all
-							.filter {
-								value.isAssignableFrom(it) && !it.isInterface &&
-									!Modifier.isAbstract(it.modifiers)
-							}.filterNot {
-								it.isEnum || it.isAnnotationPresent(Value::class.java) ||
-									stability(it) == 0
-							}.map { "${value.name}: ${it.name} is not a value (\$stable ${stability(it)})" }
-				}
+			when {
+				!value.isInterface && !Modifier.isAbstract(value.modifiers) -> notValue(value)
+				value.isInterface &&
+					!value.isSealed &&
+					value.declaredMethods.count { Modifier.isAbstract(it.modifiers) } == 1 ->
+					listOf("${value.name} may be made from a lambda, which is no value")
+				else ->
+					all
+						.filter {
+							value.isAssignableFrom(it) && !it.isInterface &&
+								!Modifier.isAbstract(it.modifiers)
+						}.filterNot {
+							it.isEnum || it.isAnnotationPresent(Value::class.java) ||
+								stability(it) == 0
+						}.map { "${value.name}: ${it.name} is not a value (\$stable ${stability(it)})" }
 			}
+		}
 	}
 
 	/**

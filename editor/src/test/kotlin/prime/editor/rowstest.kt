@@ -12,10 +12,10 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.platform.SystemFont
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import prime.ui.systemFontFamilies
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.ui.systemFontFamilies
 
 /**
  * A row is as tall as the engine makes it, in whatever font: a font that says there is room between its lines gets

@@ -1,6 +1,5 @@
 package prime.window
 
-import prime.platform.Os
 import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -9,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import prime.platform.Os
 
 /**
  * What another program writes to the clipboard's pipe, read: whole, however much more than a pipe holds it is and

@@ -13,6 +13,10 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.Paragraph
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import java.util.TreeSet
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import prime.decoration.Decorations
 import prime.decoration.LineMark
 import prime.decoration.Look
@@ -22,10 +26,6 @@ import prime.text.Change
 import prime.text.Rope
 import prime.ui.Dims
 import prime.ui.Space
-import java.util.TreeSet
-import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.floor
 
 /*
  * What of the text is in sight, and how far it is scrolled.

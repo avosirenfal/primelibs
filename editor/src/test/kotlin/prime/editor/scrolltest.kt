@@ -4,13 +4,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
-import prime.text.Rope
-import prime.text.Selection
 import kotlin.math.abs
 import kotlin.time.measureTime
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.text.Rope
+import prime.text.Selection
 
 /**
  * How the text is scrolled: by its bar, which is drawn from a guess at how tall the text is; to a place its caller

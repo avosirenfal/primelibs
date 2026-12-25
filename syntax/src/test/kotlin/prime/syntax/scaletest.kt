@@ -1,6 +1,5 @@
 package prime.syntax
 
-import prime.text.Rope
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.measureTime
@@ -8,6 +7,7 @@ import kotlin.time.measureTimedValue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.text.Rope
 
 /**
  * Texts longer than anyone writes: what it costs to read one, to keep what was read, to read on after a change, and
@@ -31,7 +31,7 @@ class ScaleTest {
 		val lines = 1_000_000
 		val text = Rope.of(sample(lines))
 
-		// What reads is compiled before it is timed, as it is in a prime that has shown a file before.
+		// What reads is compiled before it is timed, as it is in a program that has shown a file before.
 		Highlighted(Rope.of(sample(100_000)), Kotlin, theme).further()
 
 		val before = kept()

@@ -1,7 +1,5 @@
 package prime.dbus
 
-import prime.concurrent.Guarded
-import prime.concurrent.Published
 import java.io.EOFException
 import java.io.IOException
 import java.net.StandardProtocolFamily
@@ -30,6 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import prime.concurrent.Guarded
+import prime.concurrent.Published
 
 /*
  * A connection to a bus. Opening one connects to the bus's socket, makes the handshake and calls the bus's `Hello`,

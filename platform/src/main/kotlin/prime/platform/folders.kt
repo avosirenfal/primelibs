@@ -11,7 +11,12 @@ data class Program(
 	val name: String,
 ) {
 	init {
-		require(name.isNotBlank() && name != "." && name != ".." && name.none { it in "/\\\u0000" }) {
+		require(
+			name.isNotBlank() && name != "." && name != ".." &&
+				name.none {
+					it in "/\\\u0000"
+				},
+		) {
 			"a program's name is one folder's name, and '$name' is not"
 		}
 	}

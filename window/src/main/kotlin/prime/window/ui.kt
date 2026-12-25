@@ -1,6 +1,5 @@
 package prime.window
 
-import prime.concurrent.Published
 import java.awt.AWTEvent
 import java.awt.EventQueue
 import java.awt.Toolkit
@@ -12,6 +11,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import org.lwjgl.sdl.SDLEvents.SDL_PushEvent
 import org.lwjgl.sdl.SDLEvents.SDL_RegisterEvents
 import org.lwjgl.sdl.SDL_Event
+import prime.concurrent.Published
 
 /*
  * The one thread every window lives on. SDL wants its windows and its events handled on one thread (on macOS, the

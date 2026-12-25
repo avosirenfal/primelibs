@@ -1,12 +1,12 @@
 package prime.syntax
 
 import androidx.compose.runtime.Immutable
+import java.util.concurrent.atomic.AtomicReferenceArray
 import prime.decoration.Decorations
 import prime.decoration.Look
 import prime.decoration.Note
 import prime.decoration.Styled
 import prime.text.Rope
-import java.util.concurrent.atomic.AtomicReferenceArray
 
 /*
  * A text as far as it has been read in a language. What is kept of a line once read is the state it ended in and

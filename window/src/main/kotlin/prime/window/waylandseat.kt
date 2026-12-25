@@ -1,6 +1,5 @@
 package prime.window
 
-import prime.concurrent.Published
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -12,6 +11,7 @@ import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import prime.concurrent.Published
 
 /*
  * the program's own connection to the compositor, beside SDL's: on SDL's display, but on an event queue of its own,

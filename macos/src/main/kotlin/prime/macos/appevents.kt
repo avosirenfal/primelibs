@@ -180,10 +180,10 @@ object AppEvents {
 								val made = entries()
 
 								shown.set(made.filterIsInstance<DockEntry.Item<T>>().map { it.asks })
-								// Given to the pool AppKit asked in, not to one of prime's: it lives till the Dock has it.
+								// Given to the pool AppKit asked in, not to one of the program's: it lives till the Dock has it.
 								NSObject.autorelease(menuOf(made)).address
 							} catch (thrown: Throwable) {
-								// No menu of prime's: the Dock's own items alone.
+								// No menu of the program's: the Dock's own items alone.
 								said(thrown)
 								MemorySegment.NULL
 							}

@@ -260,7 +260,7 @@ class Helper internal constructor(
 }
 
 /**
- * The helpers prime's programs call. Each is declared once, with the number and the signature the kernel's own
+ * The helpers the program's programs call. Each is declared once, with the number and the signature the kernel's own
  * `bpf.h` gives it; nothing else may be called, so a helper that does not exist, or whose arguments are in another
  * order, is not expressible.
  */

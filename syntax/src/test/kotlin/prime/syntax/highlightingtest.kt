@@ -5,8 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import prime.decoration.Decorations
-import prime.text.Rope
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -24,9 +22,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.decoration.Decorations
+import prime.text.Rope
 
 /**
- * Texts read as they arrive, on the threads they are read on in a prime and in the time that takes: nothing here
+ * Texts read as they arrive, on the threads they are read on in a program and in the time that takes: nothing here
  * is hurried or held back by a clock of the test's.
  */
 class HighlightingTest {

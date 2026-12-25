@@ -8,7 +8,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import prime.concurrent.Published
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
@@ -35,6 +34,7 @@ import org.lwjgl.sdl.SDLVideo.SDL_GetCurrentVideoDriver
 import org.lwjgl.sdl.SDL_ClipboardCleanupCallback
 import org.lwjgl.sdl.SDL_ClipboardDataCallback
 import org.lwjgl.system.MemoryUtil
+import prime.concurrent.Published
 
 /*
  * The desktop's clipboard, by MIME type, as every platform's is underneath: what is copied is offered in each of the

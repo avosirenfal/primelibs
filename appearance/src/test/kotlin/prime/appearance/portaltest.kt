@@ -1,12 +1,5 @@
 package prime.appearance
 
-import prime.dbus.Answer
-import prime.dbus.Connection
-import prime.dbus.PrivateBus
-import prime.dbus.Variant
-import prime.dbus.method
-import prime.dbus.orThrow
-import prime.dbus.signal
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +15,13 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import prime.dbus.Answer
+import prime.dbus.Connection
+import prime.dbus.PrivateBus
+import prime.dbus.Variant
+import prime.dbus.method
+import prime.dbus.orThrow
+import prime.dbus.signal
 
 private val requestName =
 	method<NameRequest, UInt>(

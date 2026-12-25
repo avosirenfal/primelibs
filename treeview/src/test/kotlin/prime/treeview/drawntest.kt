@@ -11,9 +11,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
-import prime.ui.PrimeTheme
-import prime.ui.Palette
-import prime.ui.renderedPng
 import java.io.ByteArrayInputStream
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -25,6 +22,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.measureTime
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.ui.Palette
+import prime.ui.PrimeTheme
+import prime.ui.renderedPng
 import prime.viewport.Viewport
 
 /**

@@ -1,7 +1,5 @@
 package prime.appearance
 
-import prime.macos.prefersDark
-import prime.platform.Os
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -24,6 +22,8 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import prime.macos.prefersDark
+import prime.platform.Os
 
 /*
  * Whether windows are drawn light or dark: as the user's theme names, which is light, dark, or the desktop's. The

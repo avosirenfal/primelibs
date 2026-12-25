@@ -25,14 +25,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import prime.decoration.Inlay
-import prime.text.characterAfter
-import prime.text.characterBefore
 import java.text.BreakIterator
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import prime.decoration.Inlay
+import prime.text.characterAfter
+import prime.text.characterBefore
 
 /*
  * A piece of the text laid out: its characters shaped, set in rows and broken by the text engine (Compose's

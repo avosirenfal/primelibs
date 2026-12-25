@@ -2,16 +2,16 @@ package prime.editor
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
-import prime.decoration.Inlay
-import prime.decoration.decorations
-import prime.text.Rope
-import prime.text.Selection
 import kotlin.math.abs
 import kotlin.math.floor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prime.decoration.Inlay
+import prime.decoration.decorations
+import prime.text.Rope
+import prime.text.Selection
 
 /**
  * Where the text is put: rows broken at the editor's width, tabs at their stops, characters of every script whole,

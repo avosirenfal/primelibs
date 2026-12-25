@@ -1,6 +1,5 @@
 package prime.window
 
-import prime.concurrent.Published
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.MemorySegment
@@ -12,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import prime.concurrent.Published
 
 /*
  * Surfaces in the compositor's overlay layer, as wlr-layer-shell has them: what an overlay is on Wayland (role.kt).

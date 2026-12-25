@@ -18,8 +18,6 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
-import prime.values.Handle
-import prime.concurrent.Published
 import java.lang.foreign.MemorySegment
 import java.util.concurrent.CompletableFuture
 import kotlin.coroutines.EmptyCoroutineContext
@@ -33,6 +31,8 @@ import org.lwjgl.sdl.SDLProperties.SDL_GetGlobalProperties
 import org.lwjgl.sdl.SDLProperties.SDL_GetPointerProperty
 import org.lwjgl.sdl.SDLVideo.SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER
 import org.lwjgl.sdl.SDL_Event
+import prime.concurrent.Published
+import prime.values.Handle
 
 /*
  * An application of windows, as Compose's own `application` and `Window` are used, on SDL's windows: a composition

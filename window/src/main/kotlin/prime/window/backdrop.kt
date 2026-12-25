@@ -1,6 +1,5 @@
 package prime.window
 
-import prime.ffi.Library
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -9,6 +8,7 @@ import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
+import prime.ffi.Library
 
 /*
  * What is behind what a window draws. Most windows are opaque: where they paint nothing, they are black, and nothing
