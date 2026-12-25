@@ -23,7 +23,7 @@ import prime.dbus.method
 import prime.dbus.orThrow
 import prime.dbus.signal
 
-private val requestName =
+internal val requestName =
 	method<NameRequest, UInt>(
 		"org.freedesktop.DBus",
 		"/org/freedesktop/DBus",
@@ -207,7 +207,7 @@ class AppearanceTest {
 
 /** What `RequestName` is asked: a name, and how it is to be had. */
 @Serializable
-private data class NameRequest(
+internal data class NameRequest(
 	val name: String,
 	val flags: UInt,
 )
