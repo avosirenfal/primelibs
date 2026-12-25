@@ -57,5 +57,9 @@ include(
 	// Windows, and what a window needs of its desktop.
 	":window",
 	":appearance",
+	// What is drawn in a window.
+	":ui",
+	":keys",
+	":settings",
 	":ktlint-rules",
 )
