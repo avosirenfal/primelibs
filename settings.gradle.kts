@@ -69,5 +69,6 @@ include(
 	// Other parts drawn on a canvas of their own.
 	":viewport",
 	":treeview",
+	":voxelpreview",
 	":ktlint-rules",
 )

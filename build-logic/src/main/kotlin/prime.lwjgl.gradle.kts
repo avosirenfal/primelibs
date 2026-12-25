@@ -27,6 +27,8 @@ dependencies {
 tasks.withType<Test>().configureEach {
 	// `-P<module>.display` runs the tests that open real windows or contexts, on the display the shell has.
 	if (providers.gradleProperty("${project.name}.display").isPresent) {
+		// What a test that needs the display asks, to know it has one.
+		systemProperty("${project.name}.display", "true")
 		// Cocoa's windows are the process's first thread's alone, which SDL's must then be.
 		if (Host.current == Host.MacOS)
 			jvmArgs("-XstartOnFirstThread")
