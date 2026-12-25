@@ -61,5 +61,13 @@ include(
 	":ui",
 	":keys",
 	":settings",
+	// Text, and the editor it is written in.
+	":text",
+	":decoration",
+	":syntax",
+	":editor",
+	// Other parts drawn on a canvas of their own.
+	":viewport",
+	":treeview",
 	":ktlint-rules",
 )

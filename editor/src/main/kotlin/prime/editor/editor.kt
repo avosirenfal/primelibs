@@ -1,0 +1,545 @@
+package prime.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLocaleList
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import prime.decoration.Decorations
+import prime.values.Handle
+import prime.values.Value
+import prime.text.Rope
+import prime.text.Selection
+import prime.ui.LocalMotion
+import prime.ui.LocalPalette
+import prime.ui.LocalType
+import prime.ui.Radius
+import prime.ui.ScrollbarBelow
+import prime.ui.ScrollbarBeside
+import prime.ui.Space
+import prime.ui.wheelScrolled
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/*
+ * The text editor: a composable that shows a text and says what the user did to it.
+ *
+ * The text is its caller's. The editor shows the text it is given and reports each change the user makes to it
+ * ([EditorEvent.Replaced]); its caller makes the same change to its own text and gives that back. What the editor
+ * keeps for itself is what is not the text: where the caret is, what is selected, how far it is scrolled. So
+ * anything may change the text (a paste, an undo, a model writing), by giving the editor another.
+ *
+ * The text is a rope (prime.text), which is changed anywhere, and compared with the one it was made from, in
+ * the time it takes to find the place: a text of a million lines, or of one line of thirty megabytes, is typed
+ * into and scrolled through as a short one is, since no more of it is ever laid out than is in sight (pieces.kt,
+ * view.kt).
+ *
+ * Every place is a number of UTF-16 code units from the text's start. A line ends with a line feed alone: the text
+ * given holds no carriage return and no half of a surrogate pair, and neither does anything the editor reports.
+ *
+ * The editor touches no clipboard and keeps no history: copying, cutting, pasting, undoing and redoing are reported
+ * as what the user asked for, and are its caller's to do.
+ *
+ * For example, a caller that keeps the text and does nothing else:
+ *
+ * ```kotlin
+ * var text by remember { mutableStateOf(Rope.EMPTY) }
+ * val editor = rememberEditorController()
+ *
+ * Editor(
+ *     text,
+ *     onEvent = { event ->
+ *         when (event) {
+ *             is EditorEvent.Replaced -> text = text.replaced(event.from, event.until, event.text)
+ *             is EditorEvent.Paste -> {
+ *                 val pasted = normalized(clipboard())
+ *                 text = text.replaced(event.selection.from, event.selection.until, pasted)
+ *                 editor.select(Selection(event.selection.from + pasted.length))
+ *             }
+ *             else -> Unit
+ *         }
+ *     },
+ *     controller = editor,
+ * )
+ * ```
+ */
+
+/** How an editor shows its text. */
+@Immutable
+data class EditorOptions(
+	/** Whether a line wider than the editor goes on in a row below; otherwise it is one row, scrolled sideways. */
+	val wrap: Boolean = true,
+	/** Whether each line's number is shown beside it. The marks beside lines show whenever there are any. */
+	val lineNumbers: Boolean = false,
+	/** How many spaces wide a tab's stops are apart: a tab reaches the next of them. */
+	val tabWidth: Int = 4,
+	/** Whether the line the caret is in has a faint band behind it. */
+	val currentLine: Boolean = false,
+)
+
+/** What the user did in the editor, for its caller to act on. */
+@Value
+sealed interface EditorEvent {
+	/**
+	 * The user changed the text: what was from [from] to [until] is now [text], and the editor already shows it
+	 * so, with [selection] as it is after. The caller makes the same change and gives the editor the text that comes
+	 * of it; if it gives another (the change refused, or what was typed made into something else), the editor
+	 * shows that.
+	 *
+	 * [joined] says the change goes on from the one reported before it, and is undone with it: a letter typed after
+	 * a letter, or a character rubbed out after another, where the caret was left, with no pause.
+	 */
+	data class Replaced(
+		val from: Int,
+		val until: Int,
+		val text: String,
+		val joined: Boolean,
+		val selection: Selection,
+	) : EditorEvent
+
+	/** The user asked to copy what is selected. Nothing has been done. */
+	data class Copy(
+		val selection: Selection,
+	) : EditorEvent
+
+	/** The user asked to cut what is selected. Nothing has been done: the text is as it was. */
+	data class Cut(
+		val selection: Selection,
+	) : EditorEvent
+
+	/** The user asked to paste over what is selected. Nothing has been done. */
+	data class Paste(
+		val selection: Selection,
+	) : EditorEvent
+
+	/** The user asked to undo. */
+	data object Undo : EditorEvent
+
+	/** The user asked to redo. */
+	data object Redo : EditorEvent
+
+	/**
+	 * The caret, or what is selected, is now [selection], and the text did not change with it (a change says where
+	 * the caret is itself). Told once for however many moves were made in one frame, and also when the editor
+	 * itself moved the caret: to keep it in a text its caller changed, or to the end of another document.
+	 */
+	data class Selected(
+		val selection: Selection,
+	) : EditorEvent
+}
+
+/**
+ * What a caller asks of an editor that is not the text: where the caret is, and for it to be elsewhere, for a place
+ * to be scrolled to, for the keyboard. It is the same one for as long as the editor is shown.
+ */
+@Handle
+class EditorController {
+	/**
+	 * What is selected now, in the text the editor shows; the caret alone, where nothing is. After [select], what
+	 * was asked for.
+	 */
+	var selection: Selection by mutableStateOf(Selection(0))
+		internal set
+
+	/** What was asked for since the editor last looked. Whoever draws the editor takes them ([taken]). */
+	private var selecting: Selection? = null
+	private var revealing: Int? = null
+	private var lining: Int? = null
+	private var focusing = false
+
+	/** Counted up with each thing asked, so that the editor, which reads it as it is drawn, is drawn again. */
+	internal var asked: Int by mutableIntStateOf(0)
+		private set
+
+	/**
+	 * The caret put at [selection]'s head, with what is between its ends selected, and scrolled to. The places are
+	 * of the text the editor is next given: a caller that changes the text and says where the caret goes in what it
+	 * changed it to does both at once, in either order.
+	 */
+	fun select(selection: Selection) {
+		selecting = selection
+		this.selection = selection
+		asked++
+	}
+
+	/**
+	 * [offset] of the text scrolled to, where it is not in sight: to a third of the way down what is seen, with
+	 * what comes before it above. The caret stays where it is. The place is of the text the editor is next given.
+	 */
+	fun reveal(offset: Int) {
+		revealing = offset
+		lining = null
+		asked++
+	}
+
+	/** The start of [line], the first being 0, scrolled to as [reveal] scrolls to a place. */
+	fun revealLine(line: Int) {
+		lining = line
+		revealing = null
+		asked++
+	}
+
+	/** The keyboard given to the editor. */
+	fun focus() {
+		focusing = true
+		asked++
+	}
+
+	/**
+	 * What has been asked for since this was last called, each once: for whatever draws the editor, which is drawn
+	 * again when anything more is asked ([asked] is read here for that).
+	 */
+	internal fun taken(): Asked {
+		asked
+
+		return Asked(selecting, revealing, lining, focusing).also {
+			selecting = null
+			revealing = null
+			lining = null
+			focusing = false
+		}
+	}
+
+	/** What a caller asked for: the caret at [select], [reveal] or [line] scrolled to, the keyboard taken ([focus]). */
+	internal class Asked(
+		val select: Selection?,
+		val reveal: Int?,
+		val line: Int?,
+		val focus: Boolean,
+	)
+}
+
+/** An editor's controller, kept for as long as what calls this is shown. */
+@Composable
+fun rememberEditorController(): EditorController = remember { EditorController() }
+
+/** The text an editor shows, and all it is doing, for a test to read: said of the editor's node. */
+internal val EditorText = SemanticsPropertyKey<() -> Rope>("EditorText")
+internal val EditorDoings = SemanticsPropertyKey<Editing>("EditorDoings")
+
+/** How long the caret is lit, and then not, while nothing is typed. */
+private const val BLINK_MILLIS = 530L
+
+/**
+ * An editor showing [text], which is its caller's: what the user does is told to [onEvent], and the text shown
+ * changes when another is given.
+ *
+ * Given the text it already shows (the one that comes of a change it reported), nothing happens. Given any other,
+ * it shows that one, scrolled where it was, the caret where [EditorController.select] put it or else kept in place
+ * in the text around it; no [EditorEvent.Replaced] is told for it. Which it is given is found by looking at the
+ * two, which reads only what they do not share: a text that grows at its end many times a second costs nothing
+ * for what of it was already there.
+ *
+ * A change reported is answered in [onEvent] itself, as a text field's is: the text the editor is composed with next
+ * is taken for the answer, and if it is still the text from before the change, the change was refused and is undone.
+ * So the answer is to be where what is composed reads it by the time [onEvent] returns (a state written there), and
+ * not come a moment later, as what is collected from a flow does: the editor is composed again for its own caret,
+ * and would take the text from before the change, given it once more, for a refusal.
+ *
+ * [session] says which document the text is. While it is the same, another text is the same document changed.
+ * When it changes, the text is another document: the caret goes to its end (or where [EditorController.select] put
+ * it) and is scrolled to, and nothing typed before joins what is typed next. A session that changes as the answer
+ * to a change the editor reported, with the text that comes of that change, is the same text carried on elsewhere
+ * (a copy made to be edited): the caret and the scrolling stay.
+ *
+ * [decorations] are drawn onto the text: colours and weights, what is painted behind stretches and under them,
+ * notes said when the pointer rests on a stretch, hints set between characters, and marks beside lines. They are
+ * usually made for a text a little older than the one shown (they say which); the editor carries them over the
+ * changes made since, so what colours a text need not keep up with what is typed.
+ *
+ * [options] say whether lines are wrapped, numbered, and how far a tab reaches. [style] is the text's: any font,
+ * of one width or not; its size is how the text is zoomed. Not [enabled], it shows its text and takes neither the
+ * keyboard nor the pointer. [onKey] sees each key before the editor does, and says whether it took it: the editor
+ * then does nothing with it, nor types what it would have typed.
+ *
+ * With [fit], it is as tall as its text is in the width it has, and is part of whatever it is in: it has no ground
+ * of its own and scrolls nothing, the wheel being left to what is around it. That lays the whole text out, so it is
+ * for a text short enough to be read whole.
+ *
+ * A right click puts the caret where it is, unless that is in what is selected, takes the keyboard, and is left
+ * for [modifier] to open a menu on. The wheel with Ctrl held is left for whatever zooms. Where there is an
+ * [onFollow], a click with Ctrl held (Command, on a Mac) puts the caret there and tells it where: what a text whose
+ * places lead somewhere does with it.
+ */
+@Composable
+fun Editor(
+	text: Rope,
+	onEvent: (EditorEvent) -> Unit,
+	modifier: Modifier = Modifier,
+	controller: EditorController = rememberEditorController(),
+	session: String = "",
+	decorations: Decorations = Decorations.None,
+	options: EditorOptions = EditorOptions(),
+	style: TextStyle = LocalType.current.mono,
+	enabled: Boolean = true,
+	onKey: (KeyEvent) -> Boolean = { false },
+	onFollow: ((offset: Int) -> Unit)? = null,
+	fit: Boolean = false,
+) {
+	val following by rememberUpdatedState(onFollow)
+	val palette = LocalPalette.current
+	val density = LocalDensity.current
+	val resolver = LocalFontFamilyResolver.current
+	val locales = LocalLocaleList.current
+	val mono = LocalType.current.mono.fontFamily
+	val motion = LocalMotion.current
+
+	val setting =
+		remember(style, palette, options.tabWidth, mono, density, resolver, locales) {
+			Setting(
+				style,
+				palette.text,
+				palette.textMuted,
+				palette.textFaint,
+				options.tabWidth,
+				mono,
+				density,
+				resolver,
+				locales,
+			)
+		}
+
+	val tones = remember(palette) { Tones(palette) }
+	val editing = remember(controller) { Editing(text, session, controller) }
+	val view = editing.view
+	val keys = remember(editing) { Keys(editing) }
+	val requester = remember { FocusRequester() }
+	// How tall the text was last found to be, where the editor is as tall as its text.
+	val fitted = remember(view) { Fitted() }
+	var focused by remember { mutableStateOf(false) }
+	val shown = focused && enabled && LocalWindowInfo.current.isWindowFocused
+	// Whether there are marks beside any lines: looked for once for each set of decorations given.
+	val marked = remember(decorations) { decorations.marks(0, EVERY_LINE).isNotEmpty() }
+
+	editing.onEvent = onEvent
+	editing.time = LocalEditorTime.current
+	keys.onKey = onKey
+
+	// The caret is lit while it has just moved or typed, and then blinks, where anything moves for its own sake.
+	var lit by remember { mutableStateOf(true) }
+
+	LaunchedEffect(editing.stirred, shown, motion) {
+		lit = true
+		if (shown && motion)
+			while (true) {
+				delay(BLINK_MILLIS)
+				lit = !lit
+			}
+	}
+
+	BoxWithConstraints(
+		modifier
+			.clipToBounds()
+			.then(
+				if (fit)
+					Modifier
+				else
+					Modifier.background(tones.surface),
+			).semantics {
+				this[EditorText] = { editing.rope }
+				this[EditorDoings] = editing
+			}.then(
+				if (fit)
+					Modifier
+				else
+					Modifier.wheelScrolled(
+						view.down,
+						with(density) { setting.line.toDp() },
+						across = view.sideways,
+					),
+			).then(
+				if (enabled)
+					Modifier
+						.pointerHoverIcon(PointerIcon.Text)
+						.rested(view)
+						.pointed(editing, { following }) { requester.requestFocus() }
+						.onFocusChanged {
+							focused = it.isFocused
+							if (!it.isFocused)
+								keys.forgotten()
+						}.focusRequester(requester)
+						.onKeyEvent(keys::heard)
+						.focusable()
+				else
+					Modifier,
+			),
+	) {
+		// As large as it is let be; where it is let be any size, as large as a page of a book.
+		val width =
+			if (constraints.hasBoundedWidth)
+				constraints.maxWidth
+			else
+				(setting.advance * UNBOUNDED_COLUMNS).roundToInt().coerceAtLeast(constraints.minWidth)
+
+		val room =
+			when {
+				fit -> fitted.height
+				constraints.hasBoundedHeight -> constraints.maxHeight
+				else ->
+					(setting.line * UNBOUNDED_ROWS).roundToInt().coerceAtLeast(constraints.minHeight)
+			}
+
+		// The room, and then the caller's text and what it asked, taken in before anything is made of the text.
+		view.snug = fit
+		view.room(setting, options, marked, width.toFloat(), room.toFloat())
+		editing.given(text, session, decorations)
+
+		// As tall as the text is found to be, now that it is the caller's: the room is that, where it was not.
+		val height =
+			if (fit)
+				ceil(view.whole()).toInt().also {
+					if (it != room) {
+						fitted.height = it
+						view.room(setting, options, marked, width.toFloat(), it.toFloat())
+					}
+				}
+			else
+				room
+
+		// Read as this is composed, so that it is composed again, and the caller told, when the caret moves.
+		controller.selection
+
+		val tall by remember(view) { derivedStateOf { view.tall } }
+		val wide by remember(view) { derivedStateOf { view.wide } }
+		val gutter by remember(view) { derivedStateOf { view.frame().gutter } }
+
+		Box(
+			Modifier
+				.layout { measurable, _ ->
+					val placed = measurable.measure(Constraints.fixed(width, height))
+
+					layout(placed.width, placed.height) { placed.place(0, 0) }
+				}.drawBehind {
+					view.seen
+					editor(view, tones, editing.selection, editing.caret.takeIf { shown && lit })
+				},
+		) {
+			if (tall)
+				ScrollbarBeside(view.beside, Modifier.matchParentSize())
+			// The bar across is the text's, which the gutter is not part of.
+			if (wide)
+				ScrollbarBelow(
+					view.below,
+					Modifier.matchParentSize().padding(start = with(density) { gutter.toDp() }),
+				)
+			view.tip?.let { (said, at) -> Tip(said.text, at) }
+		}
+
+		// The keyboard asked for through the controller, taken; and what the caret came to this frame, told once.
+		SideEffect {
+			if (editing.focusing) {
+				editing.focusing = false
+				if (enabled)
+					requester.requestFocus()
+			}
+			editing.flush()
+		}
+	}
+}
+
+/** How tall an editor as tall as its text was last found to be, in pixels: kept between one drawing and the next. */
+private class Fitted {
+	var height = 0
+}
+
+/** More lines than any text has, and few enough to be counted on from. */
+private const val EVERY_LINE = Int.MAX_VALUE / 4
+
+/** How large an editor is where nothing says: so many characters wide, and so many rows high. */
+private const val UNBOUNDED_COLUMNS = 80
+private const val UNBOUNDED_ROWS = 24
+
+/** [text] said beside the pointer, which is [at] in what it is said of: in the look of every tip (prime.ui). */
+@Composable
+private fun Tip(text: String, at: Offset) {
+	val palette = LocalPalette.current
+	val type = LocalType.current
+	val shape = RoundedCornerShape(Radius.medium)
+	val below = with(LocalDensity.current) { TIP_BELOW.roundToPx() }
+
+	Popup(
+		popupPositionProvider =
+			remember(at, below) {
+				object : PopupPositionProvider {
+					override fun calculatePosition(
+						anchorBounds: IntRect,
+						windowSize: IntSize,
+						layoutDirection: LayoutDirection,
+						popupContentSize: IntSize,
+					): IntOffset {
+						val x = anchorBounds.left + at.x.roundToInt()
+						val y = anchorBounds.top + at.y.roundToInt() + below
+
+						return IntOffset(
+							x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+							// Above the pointer, where there is no room below it.
+							if (y + popupContentSize.height > windowSize.height)
+								(y - 2 * below - popupContentSize.height).coerceAtLeast(0)
+							else
+								y,
+						)
+					}
+				}
+			},
+	) {
+		BasicText(
+			text,
+			Modifier
+				.testTag(TIP_TAG)
+				.widthIn(max = 360.dp)
+				.shadow(6.dp, shape, ambientColor = palette.shadow, spotColor = palette.shadow)
+				.background(palette.overlay, shape)
+				.border(1.dp, palette.border, shape)
+				.padding(horizontal = Space.s, vertical = Space.xs),
+			style = type.muted.copy(color = palette.text),
+		)
+	}
+}
+
+internal const val TIP_TAG = "editor tip"
+private val TIP_BELOW = 20.dp
