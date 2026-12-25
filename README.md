@@ -126,10 +126,9 @@ Monospace text is drawn in the system's own monospace family where it names one 
 desktop's font settings call `monospace`). Compose's `FontFamily.Monospace` is a list of three fonts by name, and
 on a system with none of them draws in the default font, which is not monospace.
 
-Compose's text on the desktop passes no font features to the shaper (`fontFeatureSettings` is read by nothing).
-`featuredFamily(name, FontFeatures)` turns a family's features on and off all the same (ligatures, a slashed zero,
-a stylistic set) by naming them anew in the font's own tables as it is loaded; `fontfeatures.kt` says what that can
-and cannot do.
+A font's features (ligatures, a slashed zero, a stylistic set) are asked for with `FontFeatures`, read from any
+of the ways they are written (`zero -kern cv04=2`) and said through `TextStyle.fontFeatureSettings` in the one
+spelling Compose hears on the desktop (`zero 1, kern 0, cv04 2`); the others it reads as nothing, silently.
 
 ## Using them from a program
 

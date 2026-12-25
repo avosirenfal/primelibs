@@ -1,129 +1,91 @@
 package prime.ui
 
-import java.nio.ByteBuffer
-import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.toPersistentSet
-import org.junit.jupiter.api.Assertions.assertArrayEquals
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeCanvas
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.Paragraph
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import kotlinx.collections.immutable.toPersistentMap
+import org.jetbrains.skia.Surface
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** A font's features turned on and off by naming them anew in its own tables (fontfeatures.kt). */
+/** A font's features, as they are written and as Compose's text hears them (fontfeatures.kt). */
+@OptIn(ExperimentalTestApi::class)
 class FontFeaturesTest {
-	private fun tags(vararg names: String) =
-		names.map { FeatureTag.of(it)!! }.toPersistentSet()
-
-	/** A table of substitutions with [features] in its list, and something before and after the list. */
-	private fun table(vararg features: String): ByteArray =
-		ByteBuffer
-			.allocate(14 + 2 + features.size * 6 + 3)
-			.apply {
-				putShort(1).putShort(0)
-				// The scripts are before the list of features, and the lookups after it.
-				putShort(10).putShort(14).putShort((16 + features.size * 6).toShort())
-				putInt(0x5C5C5C5C)
-				putShort(features.size.toShort())
-				features.forEachIndexed { index, name ->
-					put(name.toByteArray(Charsets.ISO_8859_1)).putShort((100 + index).toShort())
-				}
-				put(byteArrayOf(7, 8, 9))
-			}.array()
-
-	private fun ByteArray.features(): List<String> =
-		(0 until (ByteBuffer.wrap(this).getShort(14).toInt())).map {
-			String(this, 16 + it * 6, 4, Charsets.ISO_8859_1)
-		}
+	private fun features(vararg asked: Pair<String, Int>) =
+		FontFeatures(
+			asked
+				.associate { (name, value) ->
+					FeatureTag.of(name)!! to value
+				}.toPersistentMap(),
+		)
 
 	@Test
-	fun whatIsWrittenIsReadAsTagsOnAndOff_TheLaterOfTwoHavingItsWay() {
+	fun whatIsWrittenIsReadInAnyOfItsSpellings_TheLaterOfTwoHavingItsWay() {
 		assertEquals(
-			FontFeatures(tags("zero", "ss01"), tags("kern", "calt")),
+			features("zero" to 1, "ss01" to 1, "kern" to 0, "calt" to 0),
 			FontFeatures.of("zero, +ss01  -kern calt -calt"),
 		)
+		assertEquals(
+			features("cv04" to 2, "cv05" to 3, "liga" to 0, "zero" to 1),
+			FontFeatures.of("cv04=2, cv05 3, \"liga\" 0 zero"),
+		)
 		// What is no tag is left out, and nothing asked is nothing.
-		assertEquals(FontFeatures(tags("zero")), FontFeatures.of("zero bogus! cv04=2 -x"))
-		assertEquals(true, FontFeatures.of("  ").none)
+		assertEquals(features("zero" to 1), FontFeatures.of("zero bogus! -x toolong 12"))
+		assertNull(FontFeatures.of("  ").settings)
 		assertNull(FeatureTag.of("liga "))
 	}
 
 	@Test
-	fun aFeatureTurnedOffIsNamedAsNothingAsksFor_AndOneTurnedOnAsWhatIsAlwaysAsked() {
-		val font = table("aalt", "calt", "liga", "ss01", "zero", "zero")
-
-		// Off: every feature of that name, and nothing else.
+	fun featuresAreSaidInTheOneSpellingThatIsHeard_AndSomeAreOffUnlessAskedFor() {
+		assertEquals("zero 1, kern 0, cv04 2", FontFeatures.of("zero -kern cv04=2").settings)
 		assertEquals(
-			listOf("aalt", "zzzz", "zzzz", "ss01", "zero", "zero"),
-			font.renamed(FontFeatures(off = FeatureTag.Ligatures))!!.features(),
-		)
-		// On: each named as a usual name the font does not use, every feature of one name alike.
-		assertEquals(
-			listOf("aalt", "calt", "liga", "rclt", "rlig", "rlig"),
-			font.renamed(FontFeatures(on = tags("zero", "ss01")))!!.features(),
-		)
-		// A usual name turned off is free for one turned on; what is on already, or not the font's, is left.
-		assertEquals(
-			listOf("aalt", "zzzz", "liga", "ss01", "rlig", "rlig"),
-			font
-				.renamed(FontFeatures(on = tags("zero", "liga", "cv99"), off = tags("calt")))!!
-				.features(),
+			features("liga" to 0, "clig" to 0, "calt" to 1, "zero" to 1),
+			FontFeatures.of("zero calt").unless(FeatureTag.Ligatures),
 		)
 	}
 
+	/**
+	 * That the spelling is heard: a kerned pair is set closer than its letters apart in the system's default font,
+	 * and no closer with kerning turned off. Nothing is found out where that font kerns nothing.
+	 */
 	@Test
-	fun nothingButTheNamesIsChanged_AndWhatIsNoSuchTableIsNotRead() {
-		val font = table("calt", "zero")
-		val renamed = font.renamed(FontFeatures(on = tags("zero"), off = tags("calt")))!!
+	@Suppress("DEPRECATION")
+	fun whatIsSaidIsHeardByTheTextThatIsDrawn() =
+		runComposeUiTest {
+			fun width(settings: String?): Float =
+				Paragraph(
+					"AVAVAVAVAVAV To To To",
+					TextStyle(
+						color = Color.Black,
+						fontFamily = FontFamily.Default,
+						fontSize = 40.sp,
+						fontFeatureSettings = settings,
+					),
+					constraints = Constraints(),
+					density = Density(1f),
+					fontFamilyResolver = createFontFamilyResolver(),
+				).also { it.paint(Surface.makeRasterN32Premul(8, 8).canvas.asComposeCanvas()) }
+					.maxIntrinsicWidth
 
-		assertEquals(font.size, renamed.size)
-		assertEquals(
-			listOf(16, 17, 18, 19, 22, 23, 24, 25),
-			font.indices.filter { font[it] != renamed[it] },
-		)
-		assertArrayEquals(font, font.renamed(FontFeatures()))
-		assertNull(ByteArray(4).renamed(FontFeatures()))
-		// A list said to be longer than the table is.
-		assertNull(font.copyOf(20).renamed(FontFeatures()))
-	}
+			val usual = width(null)
+			val off = width(FontFeatures.of("-kern").settings)
 
-	@Test
-	fun tablesArePutTogetherAsAFontFile_EachWhereItsDirectorySaysAndBegunOnAFourthByte() {
-		val tables =
-			mapOf(
-				"head" to ByteArray(5) { (it + 1).toByte() },
-				"GSUB" to ByteArray(8) { 0x11 },
-				"glyf" to ByteArray(3) { 0x22 },
-			)
-
-		val file = sfnt(tables)
-		val read = ByteBuffer.wrap(file)
-
-		assertEquals(0x00010000, read.getInt(0))
-		assertEquals(3, read.getShort(4).toInt())
-		// Two is the largest power of two in three: sixteen times it, its logarithm, and what is left over.
-		assertEquals(listOf(32, 1, 16), listOf(6, 8, 10).map { read.getShort(it).toInt() })
-
-		val found =
-			(0 until 3).associate { index ->
-				val at = 12 + index * 16
-				val place = read.getInt(at + 8)
-				val length = read.getInt(at + 12)
-
-				assertEquals(0, place % 4)
-				String(file, at, 4, Charsets.ISO_8859_1) to
-					(file.copyOfRange(place, place + length) to read.getInt(at + 4))
-			}
-
-		assertEquals(listOf("GSUB", "glyf", "head"), found.keys.toList())
-		tables.forEach { (name, bytes) -> assertArrayEquals(bytes, found.getValue(name).first) }
-		// A sum is of four bytes at a time, the last filled out: 01020304 and 05000000.
-		assertEquals(0x01020304 + 0x05000000, found.getValue("head").second)
-		assertEquals(0x4F54544F, ByteBuffer.wrap(sfnt(mapOf("CFF " to ByteArray(1)))).getInt(0))
-	}
-
-	@Test
-	fun aFamilyTheSystemDoesNotHaveIsNoFamily() {
-		assertNull(
-			featuredFamily("No Such Family As This", FontFeatures(off = persistentSetOf())),
-		)
-	}
+			assertTrue(off >= usual)
+			assertEquals(usual, width(FontFeatures.of("kern").settings))
+			// The spellings that are not heard, for whoever would write one by hand.
+			assertEquals(usual, width("-kern"))
+			assertEquals(usual, width("\"kern\" 0"))
+			assertFalse(off < usual)
+		}
 }
