@@ -110,6 +110,10 @@ inputs.primelibs = {
 };
 ```
 
+While this repository is private, `github:` fetches it only with an access token in Nix's settings;
+`git+ssh://git@github.com/avosirenfal/primelibs` fetches it with the SSH key git already uses. A program that
+others build from its flake (prism) needs the libraries to be public.
+
 Gradle writes beside what it builds, and the store is not written to, so the libraries are built in a copy of
 the pinned source. The flake makes the copy and names it in `$PRIMELIBS`:
 
