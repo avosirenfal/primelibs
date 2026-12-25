@@ -230,8 +230,12 @@ data class Type(
 	/** A command's words, or a path, set as they are typed. */
 	val mono: TextStyle,
 	/**
-	 * A text written and read at length (an editor's, a completion's as it arrives): set as [mono] is, in the family
-	 * chosen for this part of the window, and monospace where none was.
+	 * A text written and read at length (an editor's, a completion's as it arrives, a field that is typed code into):
+	 * set as [mono] is, in the family chosen for this part of the window, and monospace where none was. Its line
+	 * keeps the room over and under the letters that a line's height gives, which [mono]'s first and last lines, as
+	 * any text's, give up: without it a field of one line cuts off the underscore, which a monospace font draws on
+	 * the lowest row there is. So what is typed into is set in this, and what is only read (a row of a table, a
+	 * command shown) in [mono], whose lines sit as close as the body's.
 	 */
 	val written: TextStyle,
 	/** How tall a line of the body is. */
@@ -267,15 +271,7 @@ data class Type(
 					fontFamily = family,
 				)
 
-			// Its line keeps the room over and under the letters that a line's height gives: trimmed away, as it is
-			// by default from a first and a last line, a field of one line cuts off the underscore, which a
-			// monospace font draws on the lowest row there is.
-			val mono =
-				style(0.93f, palette.text).copy(
-					fontFamily = FontFamily.Monospace,
-					lineHeightStyle =
-						LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-				)
+			val mono = style(0.93f, palette.text).copy(fontFamily = FontFamily.Monospace)
 
 			return Type(
 				body = style(1f, palette.text),
@@ -286,7 +282,12 @@ data class Type(
 				headline = style(1.45f, palette.text, FontWeight.SemiBold),
 				button = style(1f, Color.Unspecified, FontWeight.Medium),
 				mono = mono,
-				written = family?.let { mono.copy(fontFamily = it) } ?: mono,
+				written =
+					mono.copy(
+						fontFamily = family ?: FontFamily.Monospace,
+						lineHeightStyle =
+							LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+					),
 				line = (size * 1.4f).dp,
 			)
 		}

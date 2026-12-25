@@ -16,7 +16,10 @@ from the first of them that declares it, without a word, where otherwise it woul
 
 What that module's remaining files used of the part that left, they used without an import, being in its
 package. The compiler finds those, and `--unresolved LOG` reads its errors (`Unresolved reference 'Name'`) out of
-a build's output and adds the import of each name that one library declares.
+a build's output and adds the import of each name that one library declares; a name several declare is taken
+from the libraries `--split` gives for the module the file is in, by its directory (`--split browser=ui`).
+Where a module's libraries are given, a name is taken from those alone: what the compiler could not resolve is
+often a member of something it could not resolve either (`it.text`), and some library will have that name too.
 
 Without `--apply` nothing is written. Either way, what a person should look at is listed: a name no library
 declares (it was renamed, or not lifted), a name several declare where the module does not say which, and each
@@ -149,9 +152,11 @@ def moved(root, carried, names, own, split, rest):
 UNRESOLVED = re.compile(r"^e: file://(\S+?):\d+:\d+ Unresolved reference '([^']+)'")
 
 
-def imports_added(log, names, apply):
+def imports_added(log, names, apply, split, program):
     """The import of each name a build's output says is unresolved and one library declares, added to the file
-    that lacks it; what several declare, or none, is returned to be listed: why -> the places."""
+    that lacks it; what several declare, or none, is returned to be listed: why -> the places. A name several
+    declare is taken from the first that the file's module was split into (`split`: the module, by its directory
+    in `program`, -> its libraries), where it says."""
     wanted = collections.defaultdict(set)
     undecided = collections.defaultdict(set)
 
@@ -161,8 +166,14 @@ def imports_added(log, names, apply):
             continue
         file, name = pathlib.Path(found.group(1)), found.group(2)
         packages = names.get(name, ())
-        if len(packages) == 1:
-            wanted[file].add(f"{next(iter(packages))}.{name}")
+        module = file.resolve().relative_to(program.resolve()).parts[0] if file.is_absolute() else file.parts[0]
+        among = [f"prime.{library}" for library in split.get(module, ())]
+        said = next((package for package in among if package in packages), None)
+        if said or (len(packages) == 1 and not among):
+            wanted[file].add(f"{said or next(iter(packages))}.{name}")
+        elif packages and among:
+            # A name of some other library's is as likely a member the compiler could not reach (`it.text`).
+            undecided[f"{name} is declared by none of the module's, only: {', '.join(sorted(packages))}"].add(file.name)
         elif packages:
             undecided[f"{name} is declared by several: {', '.join(sorted(packages))}"].add(file.name)
         else:
@@ -200,15 +211,16 @@ def main():
     carried = given.carried.split(",")
     names = declared()
 
+    split = {module: libraries.split(",") for module, _, libraries in (said.partition("=") for said in given.split)}
+
     if given.unresolved:
-        changed, undecided = imports_added(given.unresolved, names, given.apply)
+        changed, undecided = imports_added(given.unresolved, names, given.apply, split, given.program)
         print(f"{changed} files {'given' if given.apply else 'would be given'} imports")
         for why, places in sorted(undecided.items()):
             print(f"  {why}: {' '.join(places)}")
         return 0
 
     own = declared(given.program, ("main", "test", "testFixtures"))
-    split = {module: libraries.split(",") for module, _, libraries in (said.partition("=") for said in given.split)}
     imported = re.compile(
         rf"^(import\s+){re.escape(given.root)}\.((?:{'|'.join(map(re.escape, carried))})\.[\w.*`]+)(.*)$"
     )

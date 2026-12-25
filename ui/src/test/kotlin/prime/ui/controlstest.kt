@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -444,6 +446,28 @@ class ControlsTest {
 			waitForIdle()
 			assertEquals("", text)
 			field("name").assertTextEquals("")
+		}
+
+	@Test
+	fun aProgressBarSaysHowFarAlongItIs_AndIsFilledThatFar() =
+		runComposeUiTest {
+			var done by mutableStateOf(0.25f)
+
+			setContent {
+				PrimeTheme {
+					Box(Modifier.width(200.dp)) { ProgressBar(done, Modifier.testTag("progress")) }
+				}
+			}
+
+			fun said() =
+				onNodeWithTag(
+					"progress",
+				).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+
+			assertEquals(ProgressBarRangeInfo(0.25f, 0f..1f), said())
+			done = 1f
+			waitForIdle()
+			assertEquals(ProgressBarRangeInfo(1f, 0f..1f), said())
 		}
 
 	@Test

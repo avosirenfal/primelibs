@@ -1,6 +1,7 @@
 package prime.ui
 
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineHeightStyle
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -73,7 +74,21 @@ class TypographyTest {
 				Typography().with(TextPart.Content, FontChoice(family = "DejaVu Serif")),
 			)
 
-		assertEquals(usual.content.mono, usual.content.written)
+		// As a command's words but for its line, which keeps the room a line's height gives over and under the letters.
+		assertEquals(
+			usual.content.mono,
+			usual.content.written.copy(lineHeightStyle = usual.content.mono.lineHeightStyle),
+		)
+		assertEquals(
+			LineHeightStyle.Trim.None,
+			usual.content.written.lineHeightStyle
+				?.trim,
+		)
+		assertNotEquals(
+			LineHeightStyle.Trim.None,
+			usual.content.mono.lineHeightStyle
+				?.trim,
+		)
 		assertEquals(FontFamily.Monospace, usual.content.written.fontFamily)
 		assertNotEquals(FontFamily.Monospace, chosen.content.written.fontFamily)
 		assertEquals(chosen.content.body.fontFamily, chosen.content.written.fontFamily)

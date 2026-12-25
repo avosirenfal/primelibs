@@ -162,18 +162,37 @@ prism is where most of this came from. It is moved in two steps, and the first i
 - The tasks of what was a module of prism's are the included build's: `./gradlew :primelibs:window:demo`,
   `:primelibs:macos:test`.
 
-**To do: what the libraries made general.** `ui`, `keys`, `settings` and `appearance` were lifted from prism's
-`browser`, `explorer`, `preferences`, `launcher`, `app` and `portal` by way of llm-frontend, which had already made
-them a program's rather than a file manager's. So prism's own files are not the libraries' under another name, and
-each holds things that stay prism's:
+**Done: the components.** `browser`'s `cells`, `changer`, `combo`, `edits`, `elements`, `glyphs`, `layout`, `menu`,
+`menuview`, `reorder`, `results`, `scrolling`, `select`, `actionmenu`, `ansi`, `x11` and `x11title`, and
+`preferences`' `typography`, `quarters`, `moved` and `scrolling`, are deleted: they are `ui`. What stays prism's:
+
+| prism's | Why it is not the library's |
+| --- | --- |
+| `browser/theme.kt` | The colours a file manager alone has (`Palette.kinds`, `mark(category)`, `clipCut`, `clipCopy`), a listing's sizes (`ListingDims`, `rowHeightOf`, `rowIconOf`) and what the user set of how files are shown (`LocalDateFormat`, `LocalRows`, `LocalClipMarks`, `LocalSidebarScale`). `BrowserTheme` was the library's theme to the letter, and is `PrimeTheme`. |
+| `browser/kindicon.kt` | `KindIcon`, `drawKind`: the library's glyph, and on a file's page what kind of file it is. |
+| `browser/render.kt` | A browser's state drawn headless, over the library's `renderedPng`. |
+| `browser`'s test fixture | `composedDuring` over the library's, counting prism's composables and the libraries'. |
+
+- A preference file that says `typography.listing` is read as `typography.content`, and written again saying so
+  (`PreferenceFormat`).
+- Going the other way, the library took what prism had that it lacked or had older: lines of a terminal's colours as
+  values (`InkedLine`'s runs are a `PersistentList`), a palette's colour for each of them (`Palette.ansi`), the
+  `ProgressBar`, and the list of results that composes a row again only where it changed (`ResultList<T>`).
+- Every screenshot prism's tests draw (384) was drawn before and after and compared. What differs is the library's
+  later look, which llm-frontend arrived at: what is said of a labelled control is under its label and over the
+  control (`LabeledField`), a setting's control is laid out by the row (`SettingRow`), and a segmented choice is as
+  wide chosen as not.
+
+**To do: the keys, the preferences window, the appearance.** These the libraries made general by way of
+llm-frontend, which had already made them a program's rather than a file manager's. So prism's own files are not
+the libraries' under another name, and each holds things that stay prism's:
 
 | prism's file | The library has | Stays prism's |
 | --- | --- | --- |
 | `browser/bindings.kt` | `keys`: `Scope` (a sealed type: `Window`, `Content(name)`, `Leftover`, `Modal(name)`), `Bindable`, `Chord`, `Keys`, `Bindings` with `before`/`after`/`heard`/`holding` | `Action`, `KeyGroups`, `Custom`, `Searching`; its scopes become values (`Scope.Content("file list")`, `Scope.Modal("search window")`), and cursor moves say `moves`. `Bindings.window`, `listing`, `search`, `movement`, `leftover`, `opening`, `opened` are what `before` and `after` answer, given where the keyboard is. |
-| `browser/keyboard.kt`, `host.kt` | `keys`: `Keyboard`, `HearingKeys(bindings, modal, focus, onAction)` | prism's `HearingKeys(session, preferences)`, as a few lines over the library's |
-| `browser/theme.kt` | `ui`: `Palette`, `Type`, `Space`, `Dims`, `PrimeTheme` | `BrowserTheme` as `PrimeTheme` with prism's own locals around it (`LocalDateFormat`, `LocalRows`, `LocalClipMarks`, `LocalSidebarScale`), and the file-type colours the palette had (image, audio, video, archive, code…), which the library's does not |
-| `browser/elements.kt`, `menuview.kt`, `bind.kt` | `ui`, `settings` | `ProgressBar`, `PrismContextMenus`, `glyphOf` |
-| `explorer/settings.kt`, `settingsview.kt`, `bindingspage.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages, `BindingsPage` | prism's tabs and pages, as pages given to the library's frame |
+| `browser/keyboard.kt`, `mousebuttons.kt`, `host.kt` | `keys`: `Keyboard`, `HearingKeys(bindings, modal, focus, onAction)` | prism's `HearingKeys(session, preferences)`, as a few lines over the library's |
+| `browser/bind.kt` | `settings` | |
+| `explorer/settings.kt`, `settingsframe.kt`, `settingsview.kt`, `bindingspage.kt` | `settings`: `Settings<P>`, `Editable`, `SettingsFrame`, `SettingsView` given pages, `BindingsPage` | prism's tabs and pages, as pages given to the library's frame |
 | `preferences/store.kt` | `settings`: `PreferenceFile.open(format, file)`, `JsonFormat` | `PreferenceStore` for prism's `Preferences`, `MemoryPreferences` |
 | `app/theme.kt`, `portal/appearance.kt` | `appearance`: `Appearance`, `desktopColorScheme`, the settings portal | `paletteOf`, `themeOf` |
 | `launcher/bindings.kt` | `keys` | `LauncherAction`, `LauncherGroups` |
@@ -196,6 +215,9 @@ Particular to llm-frontend:
   its own now, with `ViewportArea`, the pan and zoom area on its own. A canvas that only needs panning and
   zooming uses that and not the tree.
 - `TreeView.selected` is a `PersistentSet<K>` and `onSelect` is given one.
+- A field that code is typed into is set in `type.written`, not `type.mono`: `written` keeps the room over and
+  under the letters that a line's height gives (without it a field of one line cuts off the underscore), and `mono`
+  is as compact as it is in prism, for what is only read: a row of a table, a command shown.
 - `macos/dispatch.kt` here is in the library's `fsevents.kt` and `launcher.kt`.
 - `workspace/resume.kt` and `inference/catalog.kt` each write out a `Format` around a `Json` by hand
   (`object : Format<Resume>`, `object : Format<Catalog>`): both are `JsonFormat(serializer, none)`.

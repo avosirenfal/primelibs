@@ -723,7 +723,7 @@ fun <A> ContextMenuHost(menus: ContextMenus<A>, onAction: (A) -> Unit) {
 }
 
 /** Where a layout is in the window, kept as it is placed, for a point in it to be a point of the window. */
-internal class InWindow {
+class InWindow {
 	var coordinates: LayoutCoordinates? = null
 }
 

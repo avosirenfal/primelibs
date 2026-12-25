@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import kotlin.test.assertNotEquals
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -327,10 +329,12 @@ class PartsTest {
 			shown {
 				ResultList(
 					count = 200,
+					itemAt = { it },
 					highlighted = highlighted,
 					rowHeight = 30.dp,
 					height = 150.dp,
 					heading = { if (it == 0) "Words" else null },
+					rowTag = { "result:$it" },
 					onChoose = { chose = it },
 				) { at -> ResultText("word $at", "what is said of it", "noun") }
 			}
@@ -367,18 +371,32 @@ class PartsTest {
 		assertEquals(Ink(AnsiColor.Rgb(1, 2, 3)), left)
 		assertEquals(
 			listOf(
-				InkedLine("a", listOf(Inked(0..0, Ink(AnsiColor.Indexed(2))))),
-				InkedLine(
-					"b",
-					listOf(
-						Inked(0..0, Ink(AnsiColor.Indexed(2))),
-					),
-				),
+				InkedLine("a", persistentListOf(Inked(0..0, Ink(AnsiColor.Indexed(2))))),
+				InkedLine("b", persistentListOf(Inked(0..0, Ink(AnsiColor.Indexed(2))))),
 				InkedLine("c"),
 			),
 			inkedLines(sequenceOf("$esc[32ma", "b$esc[m", "c")).toList(),
 		)
 		// What moves the cursor or sets the title says nothing, and is not text.
 		assertEquals(InkedLine("ab"), inked("a$esc[K$esc]0;title\u0007b").first)
+	}
+
+	@Test
+	fun aTerminalsColourIsThePalettesOwnForItsSixteen_AndXtermsForTheRest() {
+		// Its own sixteen differ by the surface they are read on, and every one of them is some colour.
+		for (index in 0..15)
+			assertNotEquals(
+				Palette.Light.ansi(AnsiColor.Indexed(index)),
+				Palette.Dark.ansi(AnsiColor.Indexed(index)),
+			)
+		// The cube's corners, and a step within it; the greys after it; and a colour said outright.
+		for (palette in listOf(Palette.Light, Palette.Dark)) {
+			assertEquals(Color(0, 0, 0), palette.ansi(AnsiColor.Indexed(16)))
+			assertEquals(Color(255, 255, 255), palette.ansi(AnsiColor.Indexed(231)))
+			assertEquals(Color(255, 135, 0), palette.ansi(AnsiColor.Indexed(208)))
+			assertEquals(Color(8, 8, 8), palette.ansi(AnsiColor.Indexed(232)))
+			assertEquals(Color(238, 238, 238), palette.ansi(AnsiColor.Indexed(255)))
+			assertEquals(Color(1, 2, 3), palette.ansi(AnsiColor.Rgb(1, 2, 3)))
+		}
 	}
 }

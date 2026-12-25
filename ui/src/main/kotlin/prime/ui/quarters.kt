@@ -15,10 +15,10 @@ import kotlinx.serialization.encoding.Encoder
  */
 
 /** How many quarters are a whole one. */
-internal const val QUARTERS = 4f
+const val QUARTERS = 4f
 
 /** The quarter of [quarters] nearest [value] wholes; none where [value] is no number. */
-internal fun nearestQuarter(value: Float, quarters: IntRange): Int? =
+fun nearestQuarter(value: Float, quarters: IntRange): Int? =
 	if (value.isNaN())
 		null
 	else
