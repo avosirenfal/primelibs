@@ -1,0 +1,11 @@
+.gradle/
+build/
+out/
+*.iml
+.idea/
+.kotlin/
+.direnv
+*.log
+# Pictures the tests draw are made, not kept; docs/ keeps its own.
+*.png
+!docs/*.png
