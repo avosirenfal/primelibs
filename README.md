@@ -126,9 +126,21 @@ Monospace text is drawn in the system's own monospace family where it names one 
 desktop's font settings call `monospace`). Compose's `FontFamily.Monospace` is a list of three fonts by name, and
 on a system with none of them draws in the default font, which is not monospace.
 
-A font's features (ligatures, a slashed zero, a stylistic set) are asked for with `FontFeatures`, read from any
-of the ways they are written (`zero -kern cv04=2`) and said through `TextStyle.fontFeatureSettings` in the one
-spelling Compose hears on the desktop (`zero 1, kern 0, cv04 2`); the others it reads as nothing, silently.
+A family chosen by name is looked for before it is asked of Compose (`fonts.kt`). Compose asks the system for the
+one font it likes best, and where that is a file Skia cannot read, draws in the default font and says nothing: so
+it is where a family is installed both as TrueType and as WOFF2, and fontconfig likes the WOFF2 best. Then the
+nearest of the family's fonts that can be read is loaded from its own tables instead.
+
+Each part of a window has its font's features with its family and size (`FontChoice.features`): ligatures, a
+slashed zero, a stylistic set. `FontFeatures` is what is asked, read from any of the ways it is written
+(`zero -kern cv04=2`) and said through `TextStyle.fontFeatureSettings` in the one spelling Compose hears on the
+desktop (`zero 1, kern 0, cv04 2`); the others it reads as nothing, silently. The Display page sets them by
+switches (`FontFeaturesModal`), those a font has not dimmed, and its own stylistic sets and character variants
+by the names it gives them (`featuresOf`).
+
+How letters are put onto pixels is the typography's too (`Rendering`: smoothing, hinting, whether a letter may
+sit between pixels), each as the platform does it until another is chosen. Compose offers no more than these:
+stem darkening and whether glyphs are drawn in colour are not its to set.
 
 ## Using them from a program
 

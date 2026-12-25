@@ -43,11 +43,14 @@ import prime.keys.KeyboardFocus
 import prime.keys.KeyboardPlace
 import prime.keys.LocalKeyboardFocus
 import prime.stored.Stored
+import prime.ui.FontFeatures
 import prime.ui.PrimeTheme
 import prime.ui.ScrollSpeed
 import prime.ui.TextPart
 import prime.ui.Typography
+import prime.ui.featuresOf
 import prime.ui.systemFontFamilies
+import prime.ui.systemMonospace
 import prime.window.ScrollDirection
 
 /**
@@ -184,6 +187,40 @@ class SettingsViewTest {
 				waitForIdle()
 				assertEquals(null, typed()[TextPart.Content].family)
 			}
+
+			// A size typed, with or without its unit, within what there is.
+			onNodeWithTag("size:Content:typed").performTextReplacement("30")
+			onNodeWithTag("size:Content:typed").performKeyInput { pressKey(Key.Enter) }
+			waitForIdle()
+			assertEquals(30f, points(TextPart.Content))
+			onNodeWithTag("size:Content:typed").performTextReplacement("9000 pt")
+			onNodeWithTag("size:Content:typed").performKeyInput { pressKey(Key.Enter) }
+			waitForIdle()
+			assertEquals(Typography.LARGEST, points(TextPart.Content))
+
+			// A part's font's features, each by a switch in their own dialog: on as the font has it, and off.
+			onNodeWithTag("features:Content").performClick()
+			waitForIdle()
+			onNodeWithTag("feature:calt").assertIsOn()
+			onNodeWithTag("feature:zero").assertIsOff()
+			onNodeWithTag("features-reset").assertIsNotEnabled()
+			// Whatever the font has, a switch that is there to press says what is asked.
+			if (featuresOf(typed()[TextPart.Content].family ?: systemMonospace).any {
+					it.tag.name ==
+						"calt"
+				}
+			) {
+				onNodeWithTag("feature:calt").performClick()
+				waitForIdle()
+				assertEquals(FontFeatures.of("-calt"), typed()[TextPart.Content].features)
+				assertEquals(FontFeatures(), typed()[TextPart.General].features)
+				onNodeWithTag("features-reset").performClick()
+				waitForIdle()
+				assertEquals(FontFeatures(), typed()[TextPart.Content].features)
+			}
+			onNodeWithTag("features-done").performClick()
+			waitForIdle()
+			onNodeWithTag("features").assertDoesNotExist()
 
 			// Windows without their title bar, and drawn a step larger, then two smaller.
 			onNodeWithTag("titlebar").assertIsOn()

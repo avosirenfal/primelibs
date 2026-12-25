@@ -1,11 +1,15 @@
 package prime.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -14,6 +18,8 @@ import kotlinx.collections.immutable.toPersistentList
 import prime.appearance.Theme
 import prime.ui.Card
 import prime.ui.Changer
+import prime.ui.FontFeatures
+import prime.ui.Glyph
 import prime.ui.LocalType
 import prime.ui.Page
 import prime.ui.ScrollSpeed
@@ -25,9 +31,11 @@ import prime.ui.Slider
 import prime.ui.Stepper
 import prime.ui.Switch
 import prime.ui.TextPart
+import prime.ui.ToolButton
 import prime.ui.Typography
 import prime.ui.rememberPart
 import prime.ui.systemFontFamilies
+import prime.ui.systemMonospace
 import prime.ui.tabular
 import prime.window.ScrollDirection
 
@@ -46,9 +54,9 @@ fun descriptionOf(part: TextPart): String =
 	}
 
 /**
- * How things are drawn: each part's font and size, each part said to be what [describe] says ([TextSection]); the
- * theme, whether windows have a title bar, and how large they are drawn. What an application sets beside these is
- * [more], its own sections under them.
+ * How things are drawn: each part's font, its features and its size, each part said to be what [describe] says
+ * ([TextSection]); the theme, whether windows have a title bar, and how large they are drawn; and how letters are put
+ * onto pixels ([RenderingSection]). What an application sets beside these is [more], its own sections under them.
  */
 @Composable
 fun DisplayPage(
@@ -58,36 +66,42 @@ fun DisplayPage(
 	describe: (TextPart) -> String = ::descriptionOf,
 	more: @Composable ColumnScope.() -> Unit = {},
 ) {
+	val typed = change.rememberPart(Look::typography) { copy(typography = it) }
+
 	Page(title) {
-		TextSection(
-			look.typography,
-			change.rememberPart(Look::typography) { copy(typography = it) },
-			describe,
-		)
+		TextSection(look.typography, typed, describe)
 		Section("Windows") {
 			Card {
 				ThemeRow(look.theme) { theme -> change { it.copy(theme = theme) } }
 				TitlebarRow(look.titlebar) { shown -> change { it.copy(titlebar = shown) } }
 				SettingRow("Zoom", description = "How large everything in a window is drawn.") {
-					// The step nearest how large it is drawn, whatever the file says.
-					val shown = look.zoomed(0).scale
+					val shown = look.zoom
 
 					Stepper(
 						"${(shown * 100).roundToInt()} %",
 						shown > Look.SCALES.first(),
 						shown < Look.SCALES.last(),
 						tag = "zoom",
+						onType = { text ->
+							numberIn(text)?.let { percent ->
+								change { it.copy(scale = (percent / 100f).coerceIn(Look.SMALLEST, Look.LARGEST)) }
+							}
+						},
 					) { by -> change { it.zoomed(by) } }
 				}
 			}
+		}
+		RenderingSection(look.typography.rendering) { rendering ->
+			typed { it.copy(rendering = rendering) }
 		}
 		more()
 	}
 }
 
 /**
- * The section that sets each part's font and size ([typography]), each part said to be what [describe] says: on a
- * page of an application's own, where it is not the whole of [DisplayPage] the application wants.
+ * The section that sets each part's font, its features and its size ([typography]), each part said to be what
+ * [describe] says: on a page of an application's own, where it is not the whole of [DisplayPage] the application
+ * wants.
  */
 @Composable
 fun TextSection(
@@ -98,33 +112,59 @@ fun TextSection(
 	val families =
 		remember { (listOf<String?>(null) + systemFontFamilies()).toPersistentList() }
 
-	Section(
-		"Text",
-		description = "Font and size for each part of a window.",
-	) {
-		Card {
-			TextPart.entries.forEach { part ->
-				val points = typography.pointsOf(part)
+	// The part whose font's features are being set, while their dialog is open.
+	var featuring by remember { mutableStateOf<TextPart?>(null) }
 
-				SettingRow(part.label, description = describe(part)) {
-					Select(
-						families,
-						typography[part].family,
-						{ it ?: "Default font" },
-						// Narrower in a narrow window, so that the size beside it keeps its room.
-						Modifier
-							.weight(1f, fill = false)
-							.widthIn(min = 120.dp, max = 220.dp)
-							.testTag("font:${part.label}"),
-					) { family -> change { it.with(part, it[part].copy(family = family)) } }
-					Stepper(
-						"${points.toString().removeSuffix(".0")} pt",
-						points > Typography.SMALLEST,
-						points < Typography.LARGEST,
-						tag = "size:${part.name}",
-					) { by -> change { it.stepped(part, by) } }
+	/** The family [part]'s features are those of: as chosen, or what is drawn where nothing is. */
+	fun drawn(part: TextPart) =
+		typography.familyOf(part) ?: systemMonospace.takeIf { part == TextPart.Content }
+
+	// One thing on its page, the dialog open or not: beside the section it would be given a gap of its own.
+	Box {
+		Section(
+			"Text",
+			description = "Font and size for each part of a window.",
+		) {
+			Card {
+				TextPart.entries.forEach { part ->
+					val points = typography.pointsOf(part)
+
+					SettingRow(part.label, description = describe(part)) {
+						Select(
+							families,
+							typography[part].family,
+							{ it ?: "Default font" },
+							// Narrower in a narrow window, so that the size beside it keeps its room.
+							Modifier
+								.weight(1f, fill = false)
+								.widthIn(min = 120.dp, max = 220.dp)
+								.testTag("font:${part.label}"),
+						) { family -> change { it.with(part, it[part].copy(family = family)) } }
+						Stepper(
+							"${points.toString().removeSuffix(".0")} pt",
+							points > Typography.SMALLEST,
+							points < Typography.LARGEST,
+							tag = "size:${part.name}",
+							onType = { text -> numberIn(text)?.let { to -> change { it.sized(part, to) } } },
+						) { by -> change { it.stepped(part, by) } }
+						ToolButton(
+							Glyph.Settings,
+							"Font features",
+							enabled = true,
+							Modifier.testTag("features:${part.name}"),
+							selected = typography[part].features != FontFeatures(),
+						) { featuring = part }
+					}
 				}
 			}
+		}
+		featuring?.let { part ->
+			FontFeaturesModal(
+				part.label,
+				drawn(part),
+				typography[part].features,
+				{ features -> change { it.with(part, it[part].copy(features = features)) } },
+			) { featuring = null }
 		}
 	}
 }
@@ -236,6 +276,18 @@ fun ScrollingSection(
 		}
 	}
 }
+
+/**
+ * The number typed in [text], whatever is typed around it (`22 pt`, `150%`, `12,5`), to a tenth; null where there
+ * is none.
+ */
+fun numberIn(text: String): Float? =
+	Regex("""\d+(?:[.,]\d+)?""")
+		.find(text)
+		?.value
+		?.replace(',', '.')
+		?.toFloatOrNull()
+		?.let { (it * 10).roundToInt() / 10f }
 
 /** A speed as the Input page says it: as a percentage of the usual, "150 %". */
 private fun percentOf(speed: ScrollSpeed): String =

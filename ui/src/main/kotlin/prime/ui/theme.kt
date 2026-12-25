@@ -253,12 +253,15 @@ data class Type(
 	companion object {
 		/**
 		 * The styles for [palette], their body [points] large (as desktops measure type: a point is 4/3 of a pixel at their
-		 * usual density) and the rest in proportion, in [family] (the default, where null).
+		 * usual density) and the rest in proportion, in [family] (the default, where null) with its
+		 * [features] asked for, its letters put onto pixels as [rendering] says.
 		 */
 		fun of(
 			palette: Palette,
 			points: Float = TextPart.General.points,
 			family: FontFamily? = null,
+			features: FontFeatures = FontFeatures(),
+			rendering: Rendering = Rendering(),
 		): Type {
 			val size = points * 4f / 3f
 
@@ -269,6 +272,8 @@ data class Type(
 					color = color,
 					fontWeight = weight,
 					fontFamily = family,
+					fontFeatureSettings = features.settings,
+					platformStyle = rendering.platform(),
 				)
 
 			val mono = style(0.93f, palette.text).copy(fontFamily = Monospace)
@@ -305,58 +310,18 @@ data class Types(
 		/** The types [typography] makes in [palette], each in the family it names as the system has it. */
 		fun of(palette: Palette, typography: Typography): Types {
 			fun of(part: TextPart) =
-				Type.of(palette, typography.pointsOf(part), familyOf(typography.familyOf(part)))
+				Type.of(
+					palette,
+					typography.pointsOf(part),
+					familyOf(typography.familyOf(part)),
+					typography[part].features,
+					typography.rendering,
+				)
 
 			return Types(of(TextPart.General), of(TextPart.Content), of(TextPart.Menus))
 		}
 	}
 }
-
-/** [name]'s family as the system has it, in the weights the program draws in; the default's, where null. */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun familyOf(name: String?): FontFamily? =
-	name?.let { family ->
-		FontFamily(
-			listOf(
-				FontWeight.Normal,
-				FontWeight.Medium,
-				FontWeight.SemiBold,
-				FontWeight.Bold,
-			).map {
-				SystemFont(family, it)
-			},
-		)
-	}
-
-/**
- * The family the system itself draws monospace text in, by name: what a Linux desktop's font settings call
- * `monospace`. Null where the system answers that name with nothing, or with a font that is not fixed in pitch (as
- * it does where the name means nothing to it).
- */
-val systemMonospace: String? by lazy {
-	org.jetbrains.skia.FontMgr.default
-		.matchFamilyStyle("monospace", org.jetbrains.skia.FontStyle.NORMAL)
-		?.use { found -> found.familyName.takeIf { found.isFixedPitch && it.isNotBlank() } }
-}
-
-/**
- * The family monospace text is drawn in: the system's own choice, where it has one. Compose's `FontFamily.Monospace`
- * is a short list of fonts by name (Noto Sans Mono, DejaVu Sans Mono, Consolas), and on a system with none of them
- * it draws in the default font, which is not monospace at all.
- */
-internal val Monospace: FontFamily by lazy {
-	familyOf(systemMonospace)
-		?: FontFamily.Monospace
-}
-
-/** The families of fonts the system has, by name, in order. */
-fun systemFontFamilies(): List<String> =
-	org.jetbrains.skia.FontMgr.default
-		.let { fonts ->
-			(0 until fonts.familiesCount).map(fonts::getFamilyName)
-		}.filter { it.isNotBlank() }
-		.distinct()
-		.sortedBy { it.lowercase() }
 
 /**
  * [content] drawn [scale] times its usual size, as a web browser zooms a page: its text, and everything measured in dp,

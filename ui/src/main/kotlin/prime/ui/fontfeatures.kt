@@ -1,8 +1,19 @@
 package prime.ui
 
+import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import org.jetbrains.skia.Data
 import prime.values.Value
 
 /*
@@ -30,6 +41,15 @@ value class FeatureTag private constructor(
 
 		/** The features by which signs written next to each other are drawn as one. */
 		val Ligatures: List<FeatureTag> = listOf("liga", "clig", "calt").map(::FeatureTag)
+
+		/** The features a shaper applies unasked, of those anyone turns off. */
+		val Usual: Set<FeatureTag> =
+			setOf(
+				"liga",
+				"clig",
+				"calt",
+				"kern",
+			).map(::FeatureTag).toSet()
 	}
 }
 
@@ -39,6 +59,7 @@ value class FeatureTag private constructor(
  * of itself.
  */
 @Value
+@Serializable(with = FontFeaturesSerializer::class)
 data class FontFeatures(
 	val by: PersistentMap<FeatureTag, Int> = persistentMapOf(),
 ) {
@@ -52,6 +73,25 @@ data class FontFeatures(
 				}.toPersistentMap()
 				.puttingAll(by),
 		)
+
+	/**
+	 * What [tag] is asked to be: as said here, and as the shaper has it of itself where nothing is said (on, for
+	 * the few it applies unasked; off, for the rest).
+	 */
+	operator fun get(tag: FeatureTag): Int = by[tag] ?: if (tag in FeatureTag.Usual) 1 else 0
+
+	/** These, with [tag] asked to be [value]: said only where that is not what the shaper does of itself. */
+	fun with(tag: FeatureTag, value: Int): FontFeatures =
+		FontFeatures(
+			if (value == FontFeatures()[tag])
+				by.removing(tag)
+			else
+				by.putting(tag, value),
+		)
+
+	/** These, with each of [tags] on or off as [on] says. */
+	fun with(tags: List<FeatureTag>, on: Boolean): FontFeatures =
+		tags.fold(this) { made, tag -> made.with(tag, if (on) 1 else 0) }
 
 	/** These as `TextStyle.fontFeatureSettings` hears them; null where nothing is asked. */
 	val settings: String?
@@ -84,3 +124,109 @@ data class FontFeatures(
 			)
 	}
 }
+
+/** Features as a file keeps them: in the words they are written in, `zero 1, calt 0`. */
+internal object FontFeaturesSerializer : KSerializer<FontFeatures> {
+	override val descriptor: SerialDescriptor = String.serializer().descriptor
+
+	override fun serialize(encoder: Encoder, value: FontFeatures) =
+		encoder.encodeString(value.settings.orEmpty())
+
+	override fun deserialize(decoder: Decoder): FontFeatures =
+		FontFeatures.of(decoder.decodeString())
+}
+
+/** A feature a font has, and what the font itself calls it, where it says (as it may of a stylistic set). */
+@Value
+data class Offered(
+	val tag: FeatureTag,
+	val name: String? = null,
+)
+
+private val OFFERED = ConcurrentHashMap<String, PersistentList<Offered>>()
+
+/**
+ * The features the regular font of [family] has (of the default family, where null), in the order of their tags,
+ * each once: what a text set in it can be asked for.
+ */
+fun featuresOf(family: String?): PersistentList<Offered> =
+	OFFERED.computeIfAbsent(family.orEmpty()) {
+		regular(family)
+			?.use { face -> offered { face.getTableData(it)?.use(Data::bytes) } }
+			.orEmpty()
+			.toPersistentList()
+	}
+
+/** The tables features are listed in: of substitutions, and of positions. */
+private val LISTED = listOf("GSUB", "GPOS")
+
+/** The features of a font whose table called a name is what [table] gives for it. */
+internal fun offered(table: (String) -> ByteArray?): List<Offered> {
+	val names by lazy { table("name")?.let(::names).orEmpty() }
+
+	return LISTED
+		.flatMap { listed ->
+			table(listed)
+				?.let(ByteBuffer::wrap)
+				?.let { read ->
+					runCatching {
+						val list = read.u16(6)
+
+						(0 until read.u16(list)).mapNotNull { index ->
+							val record = list + 2 + index * 6
+							val tag = String(read.array(), record, 4, Charsets.ISO_8859_1)
+							val feature = list + read.u16(record + 4)
+							val parameters = read.u16(feature)
+
+							FeatureTag.of(tag)?.let {
+								// A stylistic set and a character variant say, second in their parameters, which of
+								// the font's names is theirs.
+								Offered(
+									it,
+									parameters
+										.takeIf { it != 0 && (tag.startsWith("ss") || tag.startsWith("cv")) }
+										?.let { names[read.u16(feature + it + 2)] },
+								)
+							}
+						}
+					}.getOrNull()
+				}.orEmpty()
+		}.groupBy(Offered::tag)
+		.map { (tag, same) -> Offered(tag, same.firstNotNullOfOrNull(Offered::name)) }
+		.sortedBy { it.tag.name }
+}
+
+private fun ByteBuffer.u16(at: Int): Int = getShort(at).toInt() and 0xFFFF
+
+/** The names a font's `name` table has, by their numbers: in English as Windows has them, before any other. */
+private fun names(table: ByteArray): Map<Int, String> =
+	runCatching {
+		val read = ByteBuffer.wrap(table)
+		val storage = read.u16(4)
+
+		(0 until read.u16(2))
+			.mapNotNull { index ->
+				val record = 6 + index * 12
+				val platform = read.u16(record)
+				val language = read.u16(record + 4)
+				val charset =
+					when (platform) {
+						0, 3 -> Charsets.UTF_16BE
+						1 -> Charsets.ISO_8859_1
+						else -> null
+					}
+
+				charset?.let {
+					Triple(
+						read.u16(record + 6),
+						// Windows' English first, then anything of Windows or Unicode, then the Macintosh's.
+						if (platform == 3 && language == 0x409)
+							0
+						else if (platform != 1) 1 else 2,
+						String(table, storage + read.u16(record + 10), read.u16(record + 8), it),
+					)
+				}
+			}.sortedBy { it.second }
+			.groupBy({ it.first }, { it.third })
+			.mapValues { it.value.first() }
+	}.getOrDefault(emptyMap())

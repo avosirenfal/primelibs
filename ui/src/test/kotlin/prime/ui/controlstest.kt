@@ -329,6 +329,58 @@ class ControlsTest {
 		}
 
 	@Test
+	fun aSteppersValueIsTypedOver_GivenAtEnterOrAsTheKeyboardLeaves_AndLeftAtEscape() =
+		runComposeUiTest {
+			var points by mutableStateOf(11f)
+			val typed = mutableListOf<String>()
+
+			setContent {
+				PrimeTheme {
+					Column {
+						Stepper(
+							"$points pt",
+							smaller = true,
+							larger = true,
+							tag = "size",
+							onType = { text ->
+								typed += text
+								text.removeSuffix(" pt").toFloatOrNull()?.let { points = it }
+							},
+						) { points += it }
+						Stepper("still", smaller = true, larger = true, tag = "other") {}
+					}
+				}
+			}
+
+			// Typed over what is shown, and given at Enter; the buttons step from what was typed.
+			onNodeWithTag("size:typed").performTextReplacement("30")
+			onNodeWithTag("size:typed").performKeyInput { pressKey(Key.Enter) }
+			waitForIdle()
+			assertEquals(30f, points)
+			onNodeWithTag("size:typed").assertTextEquals("30.0 pt")
+			onNodeWithTag("size:larger").performClick()
+			waitForIdle()
+			assertEquals(31f, points)
+
+			// What is typed and left at Escape is not given; nor is what was not changed.
+			onNodeWithTag("size:typed").performTextReplacement("99")
+			onNodeWithTag("size:typed").performKeyInput { pressKey(Key.Escape) }
+			waitForIdle()
+			assertEquals(31f, points)
+			onNodeWithTag("size:typed").assertTextEquals("31.0 pt")
+			assertEquals(listOf("30"), typed)
+
+			// What cannot be made anything of leaves the value as it was.
+			onNodeWithTag("size:typed").performTextReplacement("large")
+			onNodeWithTag("size:typed").performKeyInput { pressKey(Key.Enter) }
+			waitForIdle()
+			assertEquals(31f, points)
+			onNodeWithTag("size:typed").assertTextEquals("31.0 pt")
+			// A value that is not typed has no field.
+			onNodeWithTag("other:typed").assertDoesNotExist()
+		}
+
+	@Test
 	fun aStepperStepsAsFarAsItMay_AndASegmentedChoiceIsChosenByAClickOrTheArrows() =
 		runComposeUiTest {
 			var typography by mutableStateOf(Typography())

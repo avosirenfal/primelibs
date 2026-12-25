@@ -1045,8 +1045,11 @@ fun <T> Toggles(
 
 /**
  * A value, said as [shown], made a step smaller or larger by the buttons either side of it, as far as [smaller] and
- * [larger] allow. Its buttons are tagged [tag]`:smaller` and [tag]`:larger`.
+ * [larger] allow. Its buttons are tagged [tag]`:smaller` and [tag]`:larger`. Where it can be typed ([onType]), the
+ * value between the buttons is a field, tagged [tag]`:typed`: what is typed there is given to [onType] at Enter, or
+ * as the keyboard leaves it, to make of it what it can; Escape leaves the value as it was.
  */
+@Suppress("DEPRECATION") // The window feeds value-based fields.
 @Composable
 fun Stepper(
 	shown: String,
@@ -1054,6 +1057,7 @@ fun Stepper(
 	larger: Boolean,
 	modifier: Modifier = Modifier,
 	tag: String = "",
+	onType: ((String) -> Unit)? = null,
 	onStep: (Int) -> Unit,
 ) {
 	val palette = LocalPalette.current
@@ -1105,14 +1109,58 @@ fun Stepper(
 	) {
 		StepButton(Glyph.Minus, "smaller", smaller, -1)
 		Divider(vertical = true)
-		Text(
-			shown,
-			style = type.body.tabular(),
-			maxLines = 1,
-			softWrap = false,
-			modifier = Modifier.widthIn(min = 64.dp).padding(horizontal = Space.s),
-			textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-		)
+
+		val style =
+			type.body.tabular().copy(
+				textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+			)
+
+		val room = Modifier.widthIn(min = 64.dp).padding(horizontal = Space.s)
+
+		if (onType == null) {
+			Text(shown, style = style, maxLines = 1, softWrap = false, modifier = room)
+		} else {
+			// What is being typed, from the first key to Enter: nothing, while the value is only shown.
+			var draft by remember { mutableStateOf<TextFieldValue?>(null) }
+			var within by remember { mutableStateOf(false) }
+
+			fun typed() {
+				draft?.text?.takeIf { it != shown }?.let(onType)
+				draft = null
+			}
+
+			BasicTextField(
+				draft ?: TextFieldValue(shown),
+				{
+					if (within)
+						draft = it
+				},
+				room
+					.width(IntrinsicSize.Min)
+					.onFocusChanged {
+						within = it.isFocused
+
+						// All of it selected as the keyboard arrives, to be typed over.
+						if (within)
+							draft = TextFieldValue(shown, TextRange(0, shown.length))
+						else
+							typed()
+					}.onPreviewKeyEvent {
+						when {
+							it.type != KeyEventType.KeyDown -> false
+							it.key == Key.Enter || it.key == Key.NumPadEnter -> true.also { typed() }
+							it.key == Key.Escape ->
+								(draft != null && draft?.text != shown).also {
+									draft = null
+								}
+							else -> false
+						}
+					}.testTag("$tag:typed"),
+				singleLine = true,
+				textStyle = style,
+				cursorBrush = SolidColor(palette.accent),
+			)
+		}
 		Divider(vertical = true)
 		StepButton(Glyph.Plus, "larger", larger, 1)
 	}

@@ -1,10 +1,14 @@
 package prime.ui
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineHeightStyle
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /**
@@ -37,7 +41,13 @@ class TypographyTest {
 		// A size is within what can be read, and steps half a point at a time.
 		assertEquals(
 			Typography.LARGEST,
-			Typography(general = FontChoice(points = 90f)).pointsOf(TextPart.General),
+			Typography(general = FontChoice(points = 900f)).pointsOf(TextPart.General),
+		)
+		// Any size within that can be typed, large as it is.
+		assertEquals(90f, Typography().sized(TextPart.General, 90f).pointsOf(TextPart.General))
+		assertEquals(
+			Typography.SMALLEST,
+			Typography().sized(TextPart.General, 1f).general.points,
 		)
 		assertEquals(
 			11.5f,
@@ -97,6 +107,44 @@ class TypographyTest {
 		// A command's words are set as they are typed, whatever is chosen; and the other parts are as they were.
 		assertEquals(Monospace, chosen.content.mono.fontFamily)
 		assertEquals(usual.general, chosen.general)
+	}
+
+	@OptIn(ExperimentalTestApi::class)
+	@Test
+	fun aPartsFeaturesAndHowLettersAreDrawnAreKeptWithItsFont_AndSaidToItsStyles() {
+		val read =
+			json.decodeFromString(
+				Typography.serializer(),
+				"""{ "content": { "features": "zero 1, calt 0" }, "rendering": { "hinting": "None" } }""",
+			)
+
+		assertEquals(FontFeatures.of("zero -calt"), read.content.features)
+		assertEquals(Rendering(hinting = Hinting.None), read.rendering)
+		assertEquals(
+			read,
+			json.decodeFromString(
+				Typography.serializer(),
+				json.encodeToString(Typography.serializer(), read),
+			),
+		)
+
+		// Within a composition, where what the platform does of itself is known.
+		runComposeUiTest {
+			val types = Types.of(Palette.Light, read)
+
+			// Every style of the part asks for its features, and no other part's does.
+			assertEquals("zero 1, calt 0", types.content.written.fontFeatureSettings)
+			assertEquals("zero 1, calt 0", types.content.body.fontFeatureSettings)
+			assertNull(types.general.body.fontFeatureSettings)
+			// How letters are drawn is every part's; and nothing is said of it while it is the platform's.
+			assertNotNull(types.general.body.platformStyle)
+			assertEquals(types.general.body.platformStyle, types.content.written.platformStyle)
+			assertNull(
+				Types
+					.of(Palette.Light, Typography())
+					.general.body.platformStyle,
+			)
+		}
 	}
 
 	@Test

@@ -21,22 +21,26 @@ enum class TextPart(
 /**
  * The font chosen for a part of a window: a [family] by its name as the system knows it (`Inter`, `Noto Sans`), and a
  * size in [points]. Either left null is the default's, so that a later default reaches whoever never chose one.
+ * Its [features] are what the font is asked for beyond what it does of itself: ligatures, a slashed zero.
  */
 @Serializable
 data class FontChoice(
 	val family: String? = null,
 	val points: Float? = null,
+	val features: FontFeatures = FontFeatures(),
 )
 
 /**
  * The font of each part of a window ([TextPart]): what the user chose for it, and its default where they chose
- * nothing. A family the system does not have is drawn in the default font.
+ * nothing. A family the system does not have is drawn in the default font. How the letters of all of them are put
+ * onto the screen's pixels is their [rendering].
  */
 @Serializable
 data class Typography(
 	val general: FontChoice = FontChoice(),
 	val content: FontChoice = FontChoice(),
 	val menus: FontChoice = FontChoice(),
+	val rendering: Rendering = Rendering(),
 ) {
 	operator fun get(part: TextPart): FontChoice =
 		when (part) {
@@ -55,23 +59,71 @@ data class Typography(
 
 	/** How large [part]'s text is, in points: as chosen, within [SMALLEST] to [LARGEST], or its default. */
 	fun pointsOf(part: TextPart): Float =
-		this[part].points?.coerceIn(SMALLEST, LARGEST) ?: part.points
+		this[part].points?.takeUnless { it.isNaN() }?.coerceIn(SMALLEST, LARGEST) ?: part.points
+
+	/** These, [part]'s text [points] large, within what can be read. */
+	fun sized(part: TextPart, points: Float): Typography =
+		with(part, this[part].copy(points = points.coerceIn(SMALLEST, LARGEST)))
 
 	/** The family [part]'s text is drawn in: as chosen, or the default's, where null. */
 	fun familyOf(part: TextPart): String? = this[part].family?.takeIf { it.isNotBlank() }
 
 	/** These, [part]'s text [by] steps larger (or smaller, for a negative [by]), within what can be read. */
 	fun stepped(part: TextPart, by: Int): Typography =
-		with(
-			part,
-			this[part].copy(points = (pointsOf(part) + by * STEP).coerceIn(SMALLEST, LARGEST)),
-		)
+		sized(part, pointsOf(part) + by * STEP)
 
 	companion object {
 		const val SMALLEST = 6f
-		const val LARGEST = 24f
+
+		/** Larger than anyone reads at, on any screen: a bound on what is typed, not on what is wanted. */
+		const val LARGEST = 144f
 
 		/** How much a size changes by, a step at a time. */
 		const val STEP = 0.5f
 	}
 }
+
+/** How the edges of letters are drawn onto pixels. */
+@Serializable
+enum class Smoothing(
+	val label: String,
+) {
+	Default("Default"),
+	None("None"),
+	Greyscale("Greyscale"),
+	Subpixel("Subpixel"),
+}
+
+/** How far the outlines of letters are moved onto the pixel grid, to be sharper at small sizes. */
+@Serializable
+enum class Hinting(
+	val label: String,
+) {
+	Default("Default"),
+	None("None"),
+	Slight("Slight"),
+	Normal("Normal"),
+	Full("Full"),
+}
+
+/** Whether a letter is put where its line says, between pixels, or on the nearest whole one. */
+@Serializable
+enum class Positioning(
+	val label: String,
+) {
+	Default("Default"),
+	Fractional("Fractional"),
+	Whole("Whole pixels"),
+}
+
+/**
+ * How letters are put onto the screen's pixels, in every part of a window: each as the platform does it, where
+ * nothing else is chosen. [autoHinting] has the outlines hinted by FreeType's own rules, not the font's.
+ */
+@Serializable
+data class Rendering(
+	val smoothing: Smoothing = Smoothing.Default,
+	val hinting: Hinting = Hinting.Default,
+	val positioning: Positioning = Positioning.Default,
+	val autoHinting: Boolean = false,
+)
