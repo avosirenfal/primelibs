@@ -77,29 +77,14 @@ data class Palette(
 	val folderFront: Color,
 	val page: Color,
 	val pageEdge: Color,
+	/** What is drawn behind the part of a line that a text search matched. */
+	val match: Color,
+	/** What is drawn behind each place what is looked for in a file shown is at: not what a search matched in it. */
+	val sought: Color,
+	/** What is drawn behind the line of a file that the line found under the cursor is. */
+	val matchLine: Color,
 	val isDark: Boolean,
 ) {
-	/** What is drawn behind the part of a line that a text search matched. */
-	val match: Color get() =
-		if (isDark)
-			Color(0xFF6A5412)
-		else
-			Color(0xFFFFE08A)
-
-	/** What is drawn behind each place what is looked for in a file shown is at: not what a search matched in it. */
-	val sought: Color get() =
-		if (isDark)
-			Color(0xFF1F4A66)
-		else
-			Color(0xFFC7E3FB)
-
-	/** What is drawn behind the line of a file that the line found under the cursor is. */
-	val matchLine: Color get() =
-		if (isDark)
-			Color(0xFF2A3350)
-		else
-			Color(0xFFEAF1FE)
-
 	companion object {
 		/** Quiet greys, and one blue that is calm enough to fill a button: an IDE's light theme. */
 		val Light =
@@ -140,6 +125,9 @@ data class Palette(
 				folderFront = Color(0xFFF7CB5E),
 				page = Color(0xFFFFFFFF),
 				pageEdge = Color(0xFFB9B9B9),
+				match = Color(0xFFFFE08A),
+				sought = Color(0xFFC7E3FB),
+				matchLine = Color(0xFFEAF1FE),
 				isDark = false,
 			)
 
@@ -182,6 +170,9 @@ data class Palette(
 				folderFront = Color(0xFFF0C25A),
 				page = Color(0xFF3A3A3A),
 				pageEdge = Color(0xFF5A5A5A),
+				match = Color(0xFF6A5412),
+				sought = Color(0xFF1F4A66),
+				matchLine = Color(0xFF2A3350),
 				isDark = true,
 			)
 	}
