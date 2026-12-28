@@ -293,6 +293,30 @@ preview is a smaller thing built on that:
   that is not a value (lists that are not persistent, `ImageBitmap`, `Preview`, `Renderer`) and none of the
   libraries'. The test is not in fabricator yet: those are changes to its own views.
 
+Since then the chooser of a colour, which was fabricator's alone, is here for any program to choose one with:
+
+| File | Became |
+| --- | --- |
+| `texture/colour.kt`, and `Rgb` of `texture/model.kt` | `colour` (`prime.colour`): `Rgb`, `LinearColour`, `Numbers`, `Channel`, `ColourModel`, `encoded`, `decoded`, and a range's `at` and `share`. |
+| `app/colourfield.kt`'s `ColourChooser` | `ui`'s `ColourChooser` (colourchooser.kt). `PaletteRow` and the window round both (`ColourDialog`, `PaletteDraft`) are fabricator's own and stay. |
+| `app/numberfield.kt`, `bitmapOf` of `app/pictures.kt`, `Rgb.color()` of `app/parts.kt` | `ui`'s `NumberField` (numberfield.kt), and `bitmapOf` and `Rgb.color()` (colours.kt). |
+
+- `Channel` is made of its least and its most (`Channel("Hue", "H", 0f, 360f)`), and `range` is worked out from
+  them; a model's channels are a `PersistentList`, as is `ColourModel.all`. So a model is a value the Compose
+  compiler proves, and the chooser's parts are given one. Nothing of fabricator's makes a `Channel`.
+- `Rgb.read` took a sign for one of the six digits (`-3a6ea`); it takes six digits only. `Rgb`'s serial name is
+  `prime.colour.Rgb`, and it is written `#rrggbb` as before, so a texture file reads as it did.
+- `written(value, places)` is `NumberField`'s own here and is not public. fabricator's sliders (`parts.kt`) write
+  their numbers with it, so it stays in fabricator.
+- `ColourChooser` takes a `modifier`, and an `opacity` with `opacityBefore` and `onOpacity` for a colour that can
+  be seen through. fabricator's colours have none and say none: the chooser is as it was. `Color.rgb()` is the
+  other way from `Rgb.color()`, and `DrawScope.checkered()` the squares under what can be seen through.
+- fabricator's `ColourTest` is `colour`'s, and what `ColourDialogTest` asked of the chooser itself is `ui`'s
+  `ColourChooserTest`; what it asks of the window and the palette stays.
+- Not done in fabricator yet: its copies are still there. Deleting them is `implementation("dev.primelibs:colour")`
+  in `texture` and the imports (`fabricator.texture.Rgb` and the rest to `prime.colour`, `ColourChooser` and
+  `NumberField` to `prime.ui`).
+
 ## xira
 
 Done (xira's `claude/youthful-bardeen-6u8o57`). xira's copies were the oldest, so it changed most.

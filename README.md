@@ -23,6 +23,7 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 | `stored` | A value kept in a file: read whole, changed through one store, written beside itself and renamed into place (`Stored`, `Snapshot`), with a JSON format ready made (`JsonFormat`) and files looked up by name inside one folder and never outside it (`Within`). | `concurrent`, `values` |
 | `platform` | Which operating system this is, and a program's own folders on it: config, cache, state and runtime, by XDG on Linux and by Apple's rules on macOS (`OwnFolders.of(Program("name"))`). | |
 | `parsing` | Parser combinators with ordered choice, which say where a text went wrong and what was expected there. | |
+| `colour` | Colour as it is chosen: a colour as it is kept and written (`Rgb`, eight bits a channel of sRGB, `#rrggbb`), a colour as light (`LinearColour`), and the ways of saying one in three numbers (`ColourModel`: RGB, HSV, OKLab, OKLCH), each with the pictures a chooser shows of it. Draws nothing. | |
 | `cli` | Command lines declared as values: commands, options and arguments, parsed and explained. | |
 
 ### The platforms
@@ -47,7 +48,7 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 
 | Library | What it is | Stands on |
 | --- | --- | --- |
-| `ui` | The component library: theme, palette and type; buttons, fields, switches, sliders, selects and combo boxes; lists, tables and reorderable rows; menus and context menus; dialogs and modals; scroll areas; split panes, navigation frames, result lists, hover cards, ANSI-coloured text; and `Changer`, the one way a part of a window changes what it shows. | `window`, `values`, `platform`, `ffi` |
+| `ui` | The component library: theme, palette and type; buttons, fields, switches, sliders, selects and combo boxes; lists, tables and reorderable rows; menus and context menus; dialogs and modals; scroll areas; split panes, navigation frames, result lists, hover cards, ANSI-coloured text; a colour chooser (`ColourChooser`: a square, a strip, the numbers of whichever model, and an opacity where the colour has one); and `Changer`, the one way a part of a window changes what it shows. | `window`, `values`, `colour`, `platform`, `ffi` |
 | `keys` | Chords and what they are bound to, rebinding, and how a window hears its keys (`HearingKeys`), from the moment it opens. | `platform`, `values` |
 | `settings` | A preferences window: pages, a bindings page that rebinds keys, look and scroll settings, and the preferences file every window shares. | `ui`, `keys`, `appearance`, `stored`, `platform` |
 | `text` | A text of any length as a value (a rope), its changes, and where its words and characters begin. | `values` |

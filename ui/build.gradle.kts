@@ -14,6 +14,8 @@ dependencies {
 	api(project(":window"))
 	// The immutable collections every value here is made of, and what is said of a type Compose cannot see into.
 	api(project(":values"))
+	// The colours a chooser chooses, and the ways it says one in numbers.
+	api(project(":colour"))
 	// Which platform this is: what its shortcuts are made with (Ctrl, or Command on a Mac).
 	implementation(project(":platform"))
 	// Native functions as typed Kotlin functions: libX11's.
