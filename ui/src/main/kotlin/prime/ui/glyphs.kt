@@ -43,6 +43,9 @@ enum class Glyph {
 	Music,
 	Videos,
 	Drive,
+
+	/** A triangle over a bar: what takes a drive away safely. */
+	Eject,
 	SortUp,
 	SortDown,
 	Check,
@@ -239,6 +242,10 @@ fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, palette: Palette) {
 		Glyph.Music -> music(unit, tint)
 		Glyph.Videos -> videos(unit, tint)
 		Glyph.Drive -> drive(unit, tint)
+		Glyph.Eject -> {
+			stroked(unit, tint, listOf(6f to 13.5f, 12f to 6.5f, 18f to 13.5f, 6f to 13.5f))
+			stroked(unit, tint, listOf(6f to 18f, 18f to 18f))
+		}
 		Glyph.SortUp -> stroked(unit, tint, listOf(7f to 14f, 12f to 9f, 17f to 14f))
 		Glyph.SortDown -> stroked(unit, tint, listOf(7f to 10f, 12f to 15f, 17f to 10f))
 		Glyph.Check -> stroked(unit, tint, listOf(5f to 12.5f, 10f to 17.5f, 19f to 7f))
