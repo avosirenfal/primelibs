@@ -81,11 +81,15 @@ sealed interface Answer<out R> {
 	) : Answer<Nothing>
 }
 
-/** A call of a method this connection serves: who called, on which object, with what. */
+/**
+ * A call of a method this connection serves: who called, on which object, with what; and whether the caller will
+ * wait while the user is asked to authorise it ([interactive]: [Calling.interactive], as the caller made it).
+ */
 data class Called<A>(
 	val sender: BusName?,
 	val path: ObjectPath,
 	val arguments: A,
+	val interactive: Boolean = false,
 )
 
 /** A signal received: who sent it (the bus gives the sender's unique name), from which object, and its arguments. */

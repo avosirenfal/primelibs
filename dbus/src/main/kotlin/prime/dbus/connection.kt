@@ -296,6 +296,32 @@ internal class Link(
 }
 
 /**
+ * How a call is made, beyond what it asks for. A call always waits for its reply, so there is no saying here that
+ * none is wanted: that is a message's flag ([Flags.noReplyExpected]) and no call's.
+ */
+data class Calling(
+	/**
+	 * Whether whoever answers may ask the user to authorise the call (polkit's password prompt), and wait while they
+	 * do. Services that look for it (systemd's, NetworkManager's) refuse outright without it; a service that decides
+	 * by an option of its own (UDisks2's `auth.no_user_interaction`) is told the same thing twice.
+	 */
+	val interactive: Boolean = false,
+	/** Whether the bus starts the service that answers, where it has a service file and is not running. */
+	val starting: Boolean = true,
+) {
+	internal val flags: Flags
+		get() = Flags(noAutoStart = !starting, allowInteractiveAuthorization = interactive)
+
+	companion object {
+		/** A call as most are: answered or refused at once, by a service the bus may start. */
+		val PLAIN = Calling()
+
+		/** A call the user may be asked to authorise. */
+		val INTERACTIVE = Calling(interactive = true)
+	}
+}
+
+/**
  * A connection to a bus, named by it ([uniqueName]). Closing it ends every call that waits, every subscription and
  * every served method.
  */
@@ -305,18 +331,23 @@ class Connection internal constructor(
 ) : AutoCloseable {
 	val isOpen: Boolean get() = link.closedBecause == null
 
-	/** [method] called with [arguments], its reply awaited for at most [timeout]. */
+	/**
+	 * [method] called with [arguments], its reply awaited for at most [timeout]; made as [how] says: a call the user
+	 * may be asked to authorise ([Calling.interactive]) waits for them, so it is given the time a person takes.
+	 */
 	suspend fun <A, R> call(
 		method: Method<A, R>,
 		arguments: A,
 		timeout: Duration = DEFAULT_TIMEOUT,
-	): Reply<R> = call(link, method, arguments, timeout)
+		how: Calling = Calling.PLAIN,
+	): Reply<R> = call(link, method, arguments, timeout, how)
 
 	/** [method], which takes no arguments, called. */
 	suspend fun <R> call(
 		method: Method<Unit, R>,
 		timeout: Duration = DEFAULT_TIMEOUT,
-	): Reply<R> = call(link, method, Unit, timeout)
+		how: Calling = Calling.PLAIN,
+	): Reply<R> = call(link, method, Unit, timeout, how)
 
 	/** [signal] sent with [arguments], from [path] (the signal's own where it declares one), to everyone who listens. */
 	suspend fun <A> emit(
@@ -371,7 +402,9 @@ class Connection internal constructor(
 		// Listening before the bus is asked, so a signal it sends the moment it has the rule is not missed.
 		link.subscribe(subscriber)
 
-		return when (val added = call(link, BusMethods.addMatch, match.rule, DEFAULT_TIMEOUT)) {
+		return when (
+			val added = call(link, BusMethods.addMatch, match.rule, DEFAULT_TIMEOUT, Calling.PLAIN)
+		) {
 			is Reply.Returned -> Reply.Returned(Subscription(link, subscriber, signal))
 			is Reply.Failed -> {
 				link.unsubscribe(subscriber)
@@ -460,7 +493,12 @@ class Connection internal constructor(
 						val answered =
 							answered {
 								answer(
-									Called(call.sender, call.path, decoded.value),
+									Called(
+										call.sender,
+										call.path,
+										decoded.value,
+										call.flags.allowInteractiveAuthorization,
+									),
 								)
 							}
 					) {
@@ -547,7 +585,9 @@ class Connection internal constructor(
 
 			val link = Link(channel).also { it.start() }
 
-			return when (val hello = call(link, BusMethods.hello, Unit, DEFAULT_TIMEOUT)) {
+			return when (
+				val hello = call(link, BusMethods.hello, Unit, DEFAULT_TIMEOUT, Calling.PLAIN)
+			) {
 				is Reply.Returned -> Opening.Opened(Connection(link, BusName(hello.value)))
 				is Reply.Failed -> {
 					link.close("the bus did not answer Hello")
@@ -563,6 +603,7 @@ class Connection internal constructor(
 			method: Method<A, R>,
 			arguments: A,
 			timeout: Duration,
+			how: Calling,
 		): Reply<R> {
 			val call =
 				Message.Call(
@@ -572,6 +613,7 @@ class Connection internal constructor(
 					method.member,
 					method.destination,
 					encodeBody(method.arguments, arguments),
+					how.flags,
 				)
 
 			return when (val exchange = link.exchange(call, timeout)) {

@@ -32,7 +32,7 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 | --- | --- | --- |
 | `linux` | Linux system calls through FFM: file descriptors, epoll, inotify, mounts, errno by name. | `ffi`, `platform` |
 | `macos` | Objective-C and Core Foundation through FFM, methods as values; FSEvents, mounts, bundles, the Dock, global hot keys, floating panels, drags, Full Disk Access. | `ffi`, `platform` |
-| `dbus` | A D-Bus client: the wire format, a connection, calls, signals and exported objects. | `concurrent` |
+| `dbus` | A D-Bus client: the wire format, a connection, calls (one the user may be asked to authorise said to be), signals and exported objects, and the standard interfaces a service with many objects is read through (`ObjectManager`, `Properties`). | `concurrent` |
 | `ebpf` | eBPF programs written in a Kotlin DSL: typed maps and kernel structures, emitted as C and checked against the running kernel's BTF. | |
 | `ebpf-loader` | Loads what `ebpf` emits and reads its ring buffers. | `ebpf`, `linux` |
 
