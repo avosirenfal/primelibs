@@ -12,6 +12,7 @@ dependencies {
 	testImplementation(project(":values"))
 	testImplementation(project(":stored"))
 	testImplementation(project(":platform"))
+	testImplementation(project(":colour"))
 	testImplementation(project(":window"))
 	testImplementation(project(":appearance"))
 	testImplementation(project(":ui"))

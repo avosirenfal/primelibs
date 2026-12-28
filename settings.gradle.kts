@@ -47,6 +47,7 @@ include(
 	":stored",
 	":platform",
 	":parsing",
+	":colour",
 	":cli",
 	// The platforms, each through the FFM API, and what speaks to a desktop without a window.
 	":linux",
