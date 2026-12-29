@@ -26,7 +26,9 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import prime.keys.Bindable
 import prime.keys.Chord
+import prime.keys.KeyLayer
 import prime.keys.Keyboard
+import prime.keys.Layered
 import prime.ui.Changer
 import prime.ui.Glyph
 import prime.ui.LocalPalette
@@ -143,16 +145,51 @@ fun <P> bindingsPage(
 			preferences.into(differences)
 		}
 
-	return SettingsPage(key, label, Glyph.Keyboard, keys) { settings, change, filter ->
+	return bindingsPage(keys, label, key)
+}
+
+/**
+ * The page that rebinds the keys of [actions] in one [layer] of the layers the preferences keep as [layered], put
+ * back [into] them: listed by the layer's name, and known by its key, unless it is said otherwise. [marks] is what
+ * the application says of the actions there, as the preferences are edited.
+ */
+fun <P> layerPage(
+	actions: PersistentList<Bindable>,
+	layer: KeyLayer,
+	layered: (P) -> Layered,
+	label: String = layer.label,
+	key: String = "${Pages.BINDINGS}:${layer.key}",
+	keyboard: Keyboard = Keyboard.current,
+	marks: (P) -> BindingMarks = { BindingMarks.NONE },
+	into: P.(Layered) -> P,
+): SettingsPage<P> =
+	bindingsPage(
+		BoundKeys(actions, keyboard, layer, layered) { preferences: P, made ->
+			preferences.into(made)
+		},
+		label,
+		key,
+		marks,
+	)
+
+/** The page that rebinds [keys] ([BindingsPage]), listed as [label] and known by [key]. */
+fun <P> bindingsPage(
+	keys: BoundKeys<P>,
+	label: String,
+	key: String,
+	marks: (P) -> BindingMarks = { BindingMarks.NONE },
+): SettingsPage<P> =
+	SettingsPage(key, label, Glyph.Keyboard, keys) { settings, change, filter ->
 		BindingsPage(
 			remember(settings.edited, settings.hearing) { keys.rebinding(settings) },
 			filter,
 			// Each change is made to the keys as the preferences have them when it is made.
 			change.rememberPart(keys::rebinding, keys::rebound),
 			label,
+			keys.layer.takeIf { it.inherited.isNotEmpty() },
+			remember(settings.edited) { marks(settings.edited) },
 		)
 	}
-}
 
 /**
  * The preferences window over [settings], with [pages], the first shown where the settings name none: each change

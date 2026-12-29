@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prime.appearance.Theme
@@ -106,6 +108,19 @@ class DrawnTest {
 			},
 		)
 		window("settings-keys-found", opened.keyed { it.finding(Finding.Words("zoom")) })
+	}
+
+	@Test
+	fun theKeysOfALayerDraw_InheritedAndSetThere_WithWhatTheApplicationMarks() {
+		val opened =
+			Settings(
+				Prefs(picker = persistentMapOf("Refresh" to persistentListOf("F7"))),
+				page = "${Pages.BINDINGS}:picker",
+			)
+
+		drawn("settings-layer") {
+			SettingsView(opened, LAYER_PAGES, {}, onApply = {}, onClose = {})
+		}
 	}
 
 	@Test

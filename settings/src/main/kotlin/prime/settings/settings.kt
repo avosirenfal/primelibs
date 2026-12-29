@@ -2,12 +2,14 @@ package prime.settings
 
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.PersistentMap
 import prime.keys.Bindable
 import prime.keys.Bindings
 import prime.keys.Hearing
+import prime.keys.KeyLayer
 import prime.keys.Keyboard
+import prime.keys.Layered
 import prime.keys.Rebinding
+import prime.keys.Written
 import prime.ui.Edits
 
 /*
@@ -98,24 +100,48 @@ fun <P> Edits<Settings<P>>.changed(
 		this
 
 /**
- * The keys a page rebinds: those of [actions], pressed on [keyboard], which the preferences keep as what differs from
- * their defaults (`Bindings.differences`: an action's key, and its chords as they are shown), [read] from them and
- * put back by [write]. The same map is what the application's windows are bound from (`Bindings.of`).
+ * The keys a page rebinds: those of [actions], pressed on [keyboard], in [layer] of the layers the preferences keep
+ * ([layered], put back by [write]): what is set in the layer is what differs from what it inherits, or from the
+ * actions' defaults where it inherits from nothing. The same layers are what the application's windows are bound
+ * from ([Layered.bindings]).
  */
 @Immutable
 class BoundKeys<P>(
 	val actions: PersistentList<Bindable>,
 	val keyboard: Keyboard = Keyboard.current,
-	private val read: (P) -> PersistentMap<String, PersistentList<String>>,
-	private val write: (P, PersistentMap<String, PersistentList<String>>) -> P,
+	val layer: KeyLayer,
+	private val layered: (P) -> Layered,
+	private val write: (P, Layered) -> P,
 ) {
+	/**
+	 * The keys of an application that has one set of them, which its preferences keep as what differs from the
+	 * actions' defaults (`Bindings.differences`: an action's key, and its chords as they are shown), [read] from them
+	 * and put back by [write].
+	 */
+	constructor(
+		actions: PersistentList<Bindable>,
+		keyboard: Keyboard = Keyboard.current,
+		read: (P) -> Written,
+		write: (P, Written) -> P,
+	) : this(
+		actions,
+		keyboard,
+		ONLY,
+		{ Layered().with(ONLY, read(it)) },
+		{ preferences, layered -> write(preferences, layered.of(ONLY)) },
+	)
+
 	/** The actions' chords as [preferences] have them. */
 	fun bindings(preferences: P): Bindings =
-		Bindings.of(actions, read(preferences), keyboard)
+		layered(preferences).bindings(actions, layer, keyboard)
 
-	/** The bindings as [settings] have them edited, and what their page listens for. */
+	/** The bindings as [settings] have them edited, what their page listens for, and what they inherit. */
 	fun rebinding(settings: Settings<P>): Rebinding =
-		Rebinding(bindings(settings.edited), settings.hearing)
+		Rebinding(
+			bindings(settings.edited),
+			settings.hearing,
+			layered(settings.edited).inherited(actions, layer, keyboard),
+		)
 
 	/**
 	 * [settings], with their keys as [rebinding] has them. Keys bound as they were when the window opened are written
@@ -123,14 +149,21 @@ class BoundKeys<P>(
 	 */
 	fun rebound(settings: Settings<P>, rebinding: Rebinding): Settings<P> {
 		val bound = rebinding.bindings
+		val now = layered(settings.edited)
 
 		val edited =
 			when (bound) {
 				bindings(settings.edited) -> settings.edited
-				bindings(settings.base) -> write(settings.edited, read(settings.base))
-				else -> write(settings.edited, bound.differences())
+				bindings(settings.base) ->
+					write(settings.edited, now.with(layer, layered(settings.base).of(layer)))
+				else -> write(settings.edited, now.bound(layer, bound))
 			}
 
 		return settings.copy(edited = edited, hearing = rebinding.hearing)
+	}
+
+	private companion object {
+		/** The one layer of an application whose keys are in none. */
+		val ONLY = KeyLayer("", "Key bindings")
 	}
 }

@@ -28,7 +28,9 @@ import prime.keys.Bindable
 import prime.keys.Bindings
 import prime.keys.Chord
 import prime.keys.KeyGroup
+import prime.keys.KeyLayer
 import prime.keys.Keyboard
+import prime.keys.Layered
 import prime.keys.Scope
 import prime.keys.defaultChords
 import prime.keys.typedIn
@@ -119,6 +121,7 @@ internal fun chord(text: String): Chord =
 
 /**
  * The application's preferences: how its windows [look], what of its keys differs from their defaults ([bindings]),
+ * what differs again where a file is picked ([picker]),
  * where it asks for completions ([endpoint]), and whether its window shows its tree, which the window sets by itself
  * and the preferences window never does ([tree]).
  */
@@ -126,6 +129,7 @@ internal fun chord(text: String): Chord =
 internal data class Prefs(
 	val look: Look = Look(),
 	val bindings: PersistentMap<String, PersistentList<String>> = persistentMapOf(),
+	val picker: PersistentMap<String, PersistentList<String>> = persistentMapOf(),
 	val endpoint: String = "http://localhost:8080/v1",
 	val streams: Boolean = true,
 	val tree: Boolean = true,
@@ -134,13 +138,28 @@ internal data class Prefs(
 		current.copy(
 			look = look.over(base.look, current.look),
 			bindings = kept(base.bindings, bindings, current.bindings),
+			picker = kept(base.picker, picker, current.picker),
 			endpoint = kept(base.endpoint, endpoint, current.endpoint),
 			streams = kept(base.streams, streams, current.streams),
 		)
 
 	/** The actions' chords as these have them. */
 	val keys: Bindings get() = Bindings.of(Act.ALL, bindings, Keyboard.Pc)
+
+	/** The keys in their layers: those that hold everywhere, and those of a picker over them. */
+	val layered: Layered get() =
+		Layered(persistentMapOf(EVERYWHERE.key to bindings, PICKER.key to picker))
+
+	/** These, with their keys as [made] has them in their layers. */
+	fun layered(made: Layered): Prefs =
+		copy(bindings = made.of(EVERYWHERE), picker = made.of(PICKER))
 }
+
+/** The keys that hold wherever the application's windows are. */
+internal val EVERYWHERE = KeyLayer("everywhere", "Everywhere")
+
+/** The keys where a file is picked: those that hold everywhere, but for what is set here. */
+internal val PICKER = KeyLayer("picker", "Picker", EVERYWHERE)
 
 /** The application's own page: where completions are asked for, typed into a field, and whether they stream. */
 @Composable

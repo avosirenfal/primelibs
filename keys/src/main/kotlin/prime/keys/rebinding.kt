@@ -45,8 +45,9 @@ data class Took(
 
 /**
  * Which of the bindings page's actions are shown: those whose names or chords have [Words] in them (every one, for
- * none); those bound to a [Shortcut], pressed in the window that finds one, as JetBrains' "Find Shortcut" does; or
- * those whose chords are not their defaults ([Changed]).
+ * none); those bound to a [Shortcut], pressed in the window that finds one, as JetBrains' "Find Shortcut" does;
+ * those whose chords are not what they come as ([Changed]); or those the application has something to say of
+ * ([Marked]).
  */
 @Value
 sealed interface Finding {
@@ -62,11 +63,19 @@ sealed interface Finding {
 	/** Those the user has bound otherwise than they come. */
 	data object Changed : Finding
 
-	/** Whether [action], bound to [chords] on [keyboard], is shown. */
+	/** Those the application marks on the page: whose keys something of its own outweighs, say. */
+	data object Marked : Finding
+
+	/**
+	 * Whether [action], bound to [chords] on [keyboard], is shown: [base] is its chords as they come (its defaults,
+	 * or what it inherits), and [marked] whether the application marks it.
+	 */
 	fun shows(
 		action: Bindable,
 		chords: List<Chord>,
 		keyboard: Keyboard = Keyboard.current,
+		base: List<Chord> = action.defaultsOn(keyboard),
+		marked: Boolean = false,
 	): Boolean =
 		when (this) {
 			// By its name, as shown or as the preferences file writes it ("ZoomIn" is "Zoom in"), by the group it is
@@ -78,7 +87,8 @@ sealed interface Finding {
 					action.group.label.contains(text.trim(), ignoreCase = true) ||
 					chords.any { it.said(keyboard).contains(text.trim(), ignoreCase = true) }
 			is Shortcut -> chord in chords
-			Changed -> chords != action.defaultsOn(keyboard)
+			Changed -> chords != base
+			Marked -> marked
 		}
 
 	companion object {
@@ -125,10 +135,14 @@ sealed interface Hearing {
  * The bindings as the bindings page edits them: [bindings], and what the page listens for and shows ([hearing]). A
  * chord pressed while one is awaited is put there and taken from any other action that had it, since a chord does one
  * thing; pressed while the window that finds a shortcut is open, it is found.
+ *
+ * Where the bindings are a layer's ([Layered]), [inherited] is what its actions' chords are with nothing set in it:
+ * what an action is changed from, and put back to, in place of its defaults.
  */
 data class Rebinding(
 	val bindings: Bindings,
 	val hearing: Hearing = Hearing.Idle(),
+	val inherited: Bindings? = null,
 ) {
 	/** Which actions are shown. */
 	val finding: Finding get() = hearing.finding
@@ -145,8 +159,15 @@ data class Rebinding(
 	/** What the last chord given was taken from, where it was taken from anything. */
 	val took: Took? get() = (hearing as? Hearing.Idle)?.took
 
+	/** [action]'s chords as they come: what it inherits, or its defaults where these inherit from nothing. */
+	fun base(action: Bindable): List<Chord> =
+		inherited?.of(action) ?: action.defaultsOn(bindings.keyboard)
+
+	/** Whether [action]'s chords are not as they come: whether they are set here. */
+	fun changed(action: Bindable): Boolean = bindings.of(action) != base(action)
+
 	/** How many actions are bound otherwise than they come. */
-	val changed: Int get() = bindings.actions.count(bindings::changed)
+	val changed: Int get() = bindings.actions.count(::changed)
 
 	/** These, with [bindings] and nothing listened for: what a change to the bindings leaves. */
 	private fun bound(bindings: Bindings, took: Took? = null): Rebinding =
@@ -209,22 +230,19 @@ data class Rebinding(
 	fun removed(slot: Slot.Bound): Rebinding =
 		bound(indexOf(slot)?.let { bindings.unbound(slot.action, it) } ?: bindings)
 
-	/** These, with [action]'s defaults back. Its default chords are taken from whatever has them meanwhile. */
+	/** These, with [action]'s chords as they come again, each taken from whatever has it meanwhile. */
 	fun reset(action: Bindable): Rebinding =
-		action
-			.defaultsOn(bindings.keyboard)
+		base(action)
 			.fold(bound(bindings.with(action, emptyList()))) { rebinding, chord ->
 				rebinding.given(Slot.New(action), chord)
 			}.let { it.bound(it.bindings) }
 
-	/** Every default back. */
-	fun resetAll(): Rebinding = bound(bindings.defaults())
+	/** Every action's chords as they come again. */
+	fun resetAll(): Rebinding = bound(inherited ?: bindings.defaults())
 
 	/** These, with [bindings] as they were bound elsewhere, and nothing listened for. */
 	fun rebound(bindings: Bindings): Rebinding =
-		if (bindings ==
-			this.bindings
-		)
+		if (bindings == this.bindings)
 			this
 		else
 			bound(bindings)

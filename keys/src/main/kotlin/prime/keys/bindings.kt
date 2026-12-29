@@ -600,10 +600,13 @@ class Bindings(
 	/** Whether [action]'s chords are not its defaults: whether the preferences say anything of it. */
 	fun changed(action: Bindable): Boolean = of(action) != action.defaultsOn(keyboard)
 
-	/** What the preferences say of these: each action whose chords are not its defaults, as the preferences keep it. */
-	fun differences(): PersistentMap<String, PersistentList<String>> =
+	/**
+	 * What the preferences say of these: each action whose chords are not what it has in [from] (its defaults, where
+	 * that is nothing), as the preferences keep it.
+	 */
+	fun differences(from: Bindings? = null): PersistentMap<String, PersistentList<String>> =
 		chords.keys
-			.filter(::changed)
+			.filter { of(it) != (from?.of(it) ?: it.defaultsOn(keyboard)) }
 			.associate { action ->
 				action.key to
 					of(action).map { it.said(keyboard) }.toPersistentList()

@@ -97,6 +97,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -1309,9 +1310,25 @@ fun Divider(modifier: Modifier = Modifier, vertical: Boolean = false) {
 	)
 }
 
+/** How a [Chip] is drawn, by what it stands for. */
+enum class ChipLook {
+	/** As any other. */
+	Plain,
+
+	/** What was put there by whoever uses the program, beside what came with it: edged in the accent. */
+	Own,
+
+	/** What is wrong, or does not do what it says: in red. */
+	Danger,
+
+	/** What is no longer so, kept to be seen and put back: faint, and struck through. */
+	Gone,
+}
+
 /**
  * A chip: [text] in a small rounded box, clicked by the pointer, with a × that removes what it stands for where
- * [onRemove] is given. One that is [strong] (a chord awaited, say) is drawn in the accent.
+ * [onRemove] is given. One that is [strong] (a chord awaited, say) is drawn in the accent; any other, as its [look]
+ * says. Its words are written in [style], where that is given (keys as they are typed, in a font of one width).
  */
 @Composable
 fun Chip(
@@ -1320,6 +1337,8 @@ fun Chip(
 	strong: Boolean = false,
 	removeTag: String = "",
 	onRemove: (() -> Unit)? = null,
+	look: ChipLook = ChipLook.Plain,
+	style: TextStyle? = null,
 	onClick: () -> Unit,
 ) {
 	val palette = LocalPalette.current
@@ -1335,11 +1354,20 @@ fun Chip(
 				when {
 					strong -> palette.accent
 					felt.hovered -> palette.hover
+					look == ChipLook.Gone -> Color.Transparent
 					else -> palette.sunken
 				},
 				shape,
-			).border(1.dp, if (strong) Color.Transparent else palette.border, shape)
-			.clickable(source, indication = null, onClick = onClick)
+			).border(
+				1.dp,
+				when {
+					strong -> Color.Transparent
+					look == ChipLook.Own -> palette.accent
+					look == ChipLook.Danger -> palette.danger
+					else -> palette.border
+				},
+				shape,
+			).clickable(source, indication = null, onClick = onClick)
 			.padding(start = Space.s, end = if (onRemove != null) Space.xs else Space.s),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(Space.xs),
@@ -1347,10 +1375,20 @@ fun Chip(
 		Text(
 			text,
 			style =
-				type.muted
-					.copy(
-						color = if (strong) palette.onAccent else palette.text,
-					).tabular(),
+				(style ?: type.muted.tabular()).copy(
+					color =
+						when {
+							strong -> palette.onAccent
+							look == ChipLook.Danger -> palette.dangerText
+							look == ChipLook.Gone -> palette.textFaint
+							else -> palette.text
+						},
+					textDecoration =
+						if (look == ChipLook.Gone && !strong)
+							TextDecoration.LineThrough
+						else
+							null,
+				),
 			maxLines = 1,
 		)
 		onRemove?.let {
