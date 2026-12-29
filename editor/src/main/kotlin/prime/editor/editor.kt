@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -235,6 +236,17 @@ class EditorController {
 		asked++
 	}
 
+	/** What says where a place of the text is drawn: the editor's, for as long as it is shown. */
+	internal var placing: ((offset: Int) -> Rect?)? by mutableStateOf(null)
+
+	/**
+	 * Where [offset] of the text is drawn, in the editor's own pixels: the height of its row, at the place.
+	 * Nothing where it is not in sight, or no editor is shown. Read by what is composed or drawn, it is read
+	 * again when the text is scrolled or changed: what is shown at the caret (a list of what could be written
+	 * there) is placed by this.
+	 */
+	fun box(offset: Int): Rect? = placing?.invoke(offset)
+
 	/** The keyboard given to the editor. */
 	fun focus() {
 		focusing = true
@@ -368,6 +380,16 @@ fun Editor(
 	val marked =
 		remember(decorations) { decorations.marks(0, EVERY_LINE).isNotEmpty() } ||
 			options.markRoom
+
+	DisposableEffect(controller, view) {
+		controller.placing = { offset ->
+			if (view.height > 0f)
+				view.box(Caret(offset.coerceIn(0, view.text.length)))
+			else
+				null
+		}
+		onDispose { controller.placing = null }
+	}
 
 	editing.onEvent = onEvent
 	editing.time = LocalEditorTime.current
