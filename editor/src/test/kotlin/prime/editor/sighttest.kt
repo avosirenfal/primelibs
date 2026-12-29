@@ -22,7 +22,7 @@ class SightTest {
 	private val lines = (1..6).joinToString("\n") { "line $it of the text" }
 
 	private fun Staged.sight(): Sight =
-		ui.runOnIdle { Sight.of(view, editing.selection, editing.caret) }
+		ui.runOnIdle { Sight.of(view, editing.selections, editing.carets, CaretShape.Bar) }
 
 	/** The rows [doing] changed, of what was painted before it: at most eight of them. */
 	private fun Staged.changed(doing: Editing.() -> Unit): ClosedFloatingPointRange<Float>? {

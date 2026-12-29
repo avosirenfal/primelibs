@@ -57,10 +57,13 @@ import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.delay
 import prime.decoration.Decorations
+import prime.text.Change
 import prime.text.Rope
 import prime.text.Selection
+import prime.text.Selections
 import prime.ui.LocalMotion
 import prime.ui.LocalPalette
 import prime.ui.LocalType
@@ -91,6 +94,10 @@ import prime.window.LocalNativeWindow
  *
  * The editor touches no clipboard and keeps no history: copying, cutting, pasting, undoing and redoing are reported
  * as what the user asked for, and are its caller's to do.
+ *
+ * There is one caret, unless its caller asks for more ([EditorOptions.multiple]): then several ranges may be
+ * selected at once ([Selections]), each with a caret, and what is typed, rubbed out and moved is so at every one.
+ * A caller that asked for none of this is told nothing it was not told before.
  *
  * For example, a caller that keeps the text and does nothing else:
  *
@@ -132,7 +139,63 @@ data class EditorOptions(
 	 * text is typed (what was changed since it was saved), the text does not move aside for the first of them.
 	 */
 	val markRoom: Boolean = false,
+	/**
+	 * Whether more than one range may be selected at once, each with a caret of its own: what is typed is typed at
+	 * every one, and the keys that move a caret or rub out move and rub out at each. Then a press with Alt held
+	 * puts a caret beside those there are, Escape leaves the primary alone, and a caller adds carets and selects
+	 * through [EditorController]; and what is done in several places at once is told as [EditorEvent.Edited].
+	 */
+	val multiple: Boolean = false,
+	/** How the caret is drawn. */
+	val caret: CaretShape = CaretShape.Bar,
 )
+
+/** How a caret is drawn: what a way of editing by keys shows which of its modes it is in by. */
+enum class CaretShape {
+	/** A bar between two characters: what is typed goes there. */
+	Bar,
+
+	/** A block on the character after the caret, which is read through it: a space wide, where there is none. */
+	Block,
+
+	/** A line under the character after the caret. */
+	Underline,
+}
+
+/** Where down what is seen a line of the text is brought to. */
+enum class Edge {
+	Top,
+	Centre,
+	Bottom,
+}
+
+/** What the text is scrolled by. */
+enum class Extent {
+	/** A row. */
+	Row,
+
+	/** Half of the rows that are in sight. */
+	HalfPage,
+
+	/** The rows that are in sight, less one that stays. */
+	Page,
+}
+
+/** A scrolling a caller asks of an editor ([EditorController.scroll]). The caret stays where it is in the text. */
+@Value
+sealed interface Scroll {
+	/** [line] of the text, the first being 0, brought [to] the top, the middle or the foot of what is seen. */
+	data class Line(
+		val line: Int,
+		val to: Edge,
+	) : Scroll
+
+	/** The text moved up by [count] of [of], so that what is further down it is seen: down, where less than none. */
+	data class By(
+		val count: Int,
+		val of: Extent,
+	) : Scroll
+}
 
 /** What the user did in the editor, for its caller to act on. */
 @Value
@@ -154,20 +217,46 @@ sealed interface EditorEvent {
 		val selection: Selection,
 	) : EditorEvent
 
-	/** The user asked to copy what is selected. Nothing has been done. */
-	data class Copy(
-		val selection: Selection,
+	/**
+	 * The user changed the text in several places at once, having a caret in each: [changes] are changes to the
+	 * text as it was before any of them, in its order ([prime.text.changed] makes them), and the editor already
+	 * shows them made, with [selections] as they are after. It is answered as [Replaced] is, and [joined] says of
+	 * all of it what it says there. Told only where there may be several ranges ([EditorOptions.multiple]), and
+	 * then of every change that leaves several, though it changed the text at one of them alone (the others had
+	 * nothing before them to rub out); a change that leaves one caret is [Replaced] there too.
+	 */
+	data class Edited(
+		val changes: PersistentList<Change>,
+		val joined: Boolean,
+		val selections: Selections,
 	) : EditorEvent
+
+	/** The user asked to copy what is selected ([selections]; [selection] of them the primary). Nothing has been done. */
+	data class Copy(
+		val selections: Selections,
+	) : EditorEvent {
+		constructor(selection: Selection) : this(Selections.of(selection))
+
+		val selection: Selection get() = selections.primary
+	}
 
 	/** The user asked to cut what is selected. Nothing has been done: the text is as it was. */
 	data class Cut(
-		val selection: Selection,
-	) : EditorEvent
+		val selections: Selections,
+	) : EditorEvent {
+		constructor(selection: Selection) : this(Selections.of(selection))
+
+		val selection: Selection get() = selections.primary
+	}
 
 	/** The user asked to paste over what is selected. Nothing has been done. */
 	data class Paste(
-		val selection: Selection,
-	) : EditorEvent
+		val selections: Selections,
+	) : EditorEvent {
+		constructor(selection: Selection) : this(Selections.of(selection))
+
+		val selection: Selection get() = selections.primary
+	}
 
 	/** The user asked to undo. */
 	data object Undo : EditorEvent
@@ -176,13 +265,20 @@ sealed interface EditorEvent {
 	data object Redo : EditorEvent
 
 	/**
-	 * The caret, or what is selected, is now [selection], and the text did not change with it (a change says where
-	 * the caret is itself). Told once for however many moves were made in one frame, and also when the editor
-	 * itself moved the caret: to keep it in a text its caller changed, or to the end of another document.
+	 * The caret, or what is selected, is now [selections] ([selection] of them the primary, and all of them where
+	 * there is one caret), and the text did not change with it (a change says where the caret is itself). Told once
+	 * for however many moves were made in one frame, by the keys or by the pointer, and also when the editor itself
+	 * moved the caret: to keep it in a text its caller changed, or to the end of another document. Not told of what
+	 * its caller asked for ([EditorController.select]): so a caller that takes every key for itself ([Editor]'s
+	 * `onKey`) is told here of what the pointer selected, and of nothing else.
 	 */
 	data class Selected(
-		val selection: Selection,
-	) : EditorEvent
+		val selections: Selections,
+	) : EditorEvent {
+		constructor(selection: Selection) : this(Selections.of(selection))
+
+		val selection: Selection get() = selections.primary
+	}
 }
 
 /**
@@ -192,14 +288,18 @@ sealed interface EditorEvent {
 @Handle
 class EditorController {
 	/**
-	 * What is selected now, in the text the editor shows; the caret alone, where nothing is. After [select], what
-	 * was asked for.
+	 * What is selected now, in the text the editor shows: one range, a caret alone where nothing is selected, or
+	 * several where there may be ([EditorOptions.multiple]). After [select], what was asked for.
 	 */
-	var selection: Selection by mutableStateOf(Selection(0))
+	var selections: Selections by mutableStateOf(Selections.of(Selection(0)))
 		internal set
 
+	/** The primary of what is selected now: all of it, where there is one caret. */
+	val selection: Selection get() = selections.primary
+
 	/** What was asked for since the editor last looked. Whoever draws the editor takes them ([taken]). */
-	private var selecting: Selection? = null
+	private var selecting: Selections? = null
+	private var editing: List<Change>? = null
 	private var revealing: Int? = null
 	private var lining: Int? = null
 	private var focusing = false
@@ -213,10 +313,29 @@ class EditorController {
 	 * of the text the editor is next given: a caller that changes the text and says where the caret goes in what it
 	 * changed it to does both at once, in either order.
 	 */
-	fun select(selection: Selection) {
-		selecting = selection
-		this.selection = selection
+	fun select(selection: Selection) = select(Selections.of(selection))
+
+	/**
+	 * [selections] selected, the primary scrolled to, as [select] selects one: the primary alone, where there may
+	 * be one range only.
+	 */
+	fun select(selections: Selections) {
+		selecting = selections
+		this.selections = selections
 		asked++
+	}
+
+	/**
+	 * The caller says what it made of the text: the text the editor is next given is the one it shows with
+	 * [changes] made to it ([prime.text.changed]: changes to the text as it is, in its order), and [selections] are
+	 * selected in it. The caller still gives that text, as it gives any; said so, what is drawn onto the text is
+	 * carried over each change by itself, however far apart they are. It is how a way of editing that takes the
+	 * keys for itself does what a command does to many places as one thing. Where the text given is not what the
+	 * changes make, it is taken as any other text is.
+	 */
+	fun edit(changes: List<Change>, selections: Selections) {
+		editing = changes
+		select(selections)
 	}
 
 	/**
@@ -236,8 +355,8 @@ class EditorController {
 		asked++
 	}
 
-	/** What says where a place of the text is drawn: the editor's, for as long as it is shown. */
-	internal var placing: ((offset: Int) -> Rect?)? by mutableStateOf(null)
+	/** The editor's own doings, for as long as it is shown: what is asked of it at once is asked of these. */
+	internal var shown: Editing? by mutableStateOf(null)
 
 	/**
 	 * Where [offset] of the text is drawn, in the editor's own pixels: the height of its row, at the place.
@@ -245,7 +364,52 @@ class EditorController {
 	 * again when the text is scrolled or changed: what is shown at the caret (a list of what could be written
 	 * there) is placed by this.
 	 */
-	fun box(offset: Int): Rect? = placing?.invoke(offset)
+	fun box(offset: Int): Rect? =
+		shown?.view?.let { view ->
+			if (view.height > 0f)
+				view.box(Caret(offset.coerceIn(0, view.text.length)))
+			else
+				null
+		}
+
+	/**
+	 * The lines of the text that are in sight, the first being 0: those seen whole, or the one seen in part where
+	 * none is. Nothing where no editor is shown. It is of the text as it is scrolled now, and so also straight
+	 * after [scroll].
+	 */
+	val visible: IntRange? get() = shown?.view?.inSight()
+
+	/**
+	 * The text scrolled as [scroll] says, at once: whether there was an editor to scroll. The caret is left where
+	 * it is in the text, in sight or not.
+	 */
+	fun scroll(scroll: Scroll): Boolean {
+		val view = shown?.view ?: return false
+
+		when (scroll) {
+			is Scroll.Line -> view.bring(scroll.line, scroll.to)
+			is Scroll.By -> view.paged(scroll.count, scroll.of)
+		}
+
+		return true
+	}
+
+	/**
+	 * A caret added a row under every caret there is ([below]), or over it, where there may be several
+	 * ([EditorOptions.multiple]) and an editor is shown: what a key bound to it does.
+	 */
+	fun addCaret(below: Boolean) {
+		shown?.addRow(below)
+	}
+
+	/**
+	 * What is selected found where it next is in the text and selected too, each time this is asked one more;
+	 * where nothing is selected, the word at the caret first. Where there may be several ranges
+	 * ([EditorOptions.multiple]) and an editor is shown: what a key bound to it does.
+	 */
+	fun selectNext() {
+		shown?.selectNext()
+	}
 
 	/** The keyboard given to the editor. */
 	fun focus() {
@@ -260,17 +424,22 @@ class EditorController {
 	internal fun taken(): Asked {
 		asked
 
-		return Asked(selecting, revealing, lining, focusing).also {
+		return Asked(selecting, editing, revealing, lining, focusing).also {
 			selecting = null
+			editing = null
 			revealing = null
 			lining = null
 			focusing = false
 		}
 	}
 
-	/** What a caller asked for: the caret at [select], [reveal] or [line] scrolled to, the keyboard taken ([focus]). */
+	/**
+	 * What a caller asked for: [select] selected, the text it gives said to be made by [edit], [reveal] or [line]
+	 * scrolled to, the keyboard taken ([focus]).
+	 */
 	internal class Asked(
-		val select: Selection?,
+		val select: Selections?,
+		val edit: List<Change>?,
 		val reveal: Int?,
 		val line: Int?,
 		val focus: Boolean,
@@ -318,7 +487,10 @@ private const val BLINK_MILLIS = 530L
  * [options] say whether lines are wrapped, numbered, and how far a tab reaches. [style] is the text's: any font,
  * of one width or not; its size is how the text is zoomed. Not [enabled], it shows its text and takes neither the
  * keyboard nor the pointer. [onKey] sees each key before the editor does, and says whether it took it: the editor
- * then does nothing with it, nor types what it would have typed.
+ * then does nothing with it, nor types what it would have typed. One that takes them all leaves the editor to show
+ * the text and to be pointed at, and does all else itself: a way of editing by keys, which then says what is
+ * selected ([EditorController.select]), what it made of the text ([EditorController.edit]), how the caret is drawn
+ * ([EditorOptions.caret]) and where the text is scrolled to ([EditorController.scroll]).
  *
  * With [fit], it is as tall as its text is in the width it has, and is part of whatever it is in: it has no ground
  * of its own and scrolls nothing, the wheel being left to what is around it. That lays the whole text out, so it is
@@ -381,14 +553,9 @@ fun Editor(
 		remember(decorations) { decorations.marks(0, EVERY_LINE).isNotEmpty() } ||
 			options.markRoom
 
-	DisposableEffect(controller, view) {
-		controller.placing = { offset ->
-			if (view.height > 0f)
-				view.box(Caret(offset.coerceIn(0, view.text.length)))
-			else
-				null
-		}
-		onDispose { controller.placing = null }
+	DisposableEffect(controller, editing) {
+		controller.shown = editing
+		onDispose { controller.shown = null }
 	}
 
 	editing.onEvent = onEvent
@@ -409,8 +576,12 @@ fun Editor(
 			}
 	}
 
-	/** The caret, where it is painted now. */
-	fun caret(): Caret? = editing.caret.takeIf { shown && out != editing.stirred }
+	/** The carets, where they are painted now: none, while they are out. */
+	fun carets(): List<Caret> =
+		if (shown && out != editing.stirred)
+			editing.carets
+		else
+			emptyList()
 
 	// What was last painted, and where in the window: what a key changed of it is drawn ahead of the frame.
 	val window = LocalNativeWindow.current
@@ -419,9 +590,14 @@ fun Editor(
 	/** What the key just heard changed of what is painted, asked to be drawn ahead of the frame: a few rows, or nothing. */
 	fun early() {
 		val was = painted.sight ?: return
+
 		val rows =
-			was.differing(Sight.of(view, editing.selection, caret()), setting.line * EARLY_ROWS)
+			was.differing(
+				Sight.of(view, editing.selections, carets(), options.caret),
+				setting.line * EARLY_ROWS,
+			)
 				?: return
+
 		val spill = ceil(setting.line * EARLY_SPILL)
 
 		val area =
@@ -502,6 +678,7 @@ fun Editor(
 		// The room, and then the caller's text and what it asked, taken in before anything is made of the text.
 		view.snug = fit
 		view.room(setting, options, marked, width.toFloat(), room.toFloat())
+		editing.multiple = options.multiple
 		editing.given(text, session, decorations)
 
 		// As tall as the text is found to be, now that it is the caller's: the room is that, where it was not.
@@ -517,7 +694,7 @@ fun Editor(
 				room
 
 		// Read as this is composed, so that it is composed again, and the caller told, when the caret moves.
-		controller.selection
+		controller.selections
 
 		val tall by remember(view) { derivedStateOf { view.tall } }
 		val wide by remember(view) { derivedStateOf { view.wide } }
@@ -535,11 +712,11 @@ fun Editor(
 				}.drawBehind {
 					view.seen
 
-					val caret = caret()
+					val carets = carets()
 
 					if (window != null)
-						painted.sight = Sight.of(view, editing.selection, caret)
-					editor(view, tones, editing.selection, caret)
+						painted.sight = Sight.of(view, editing.selections, carets, options.caret)
+					editor(view, tones, editing.selections, carets, options.caret)
 				},
 		) {
 			if (tall)

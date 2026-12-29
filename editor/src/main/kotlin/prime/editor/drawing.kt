@@ -22,15 +22,15 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import prime.decoration.Edit
 import prime.decoration.Underline
-import prime.text.Selection
+import prime.text.Selections
 import prime.ui.Palette
 import prime.ui.Radius
 import prime.ui.Space
 
 /*
  * The editor painted, from back to front: the band behind the caret's line; what is painted behind stretches of the
- * text; what is selected; the text; the lines under stretches of it; the hints set into it; the caret; and, over all
- * that, the gutter, which the text scrolls under sideways. Everything but the text is painted from where the text's
+ * text; what is selected; a caret that is a block; the text; the lines under stretches of it; the hints set into
+ * it; a caret that is a bar or a line; and, over all that, the gutter, which the text scrolls under sideways. Everything but the text is painted from where the text's
  * layout says its characters are, so none of it is laid out.
  */
 
@@ -40,6 +40,9 @@ internal class Tones(
 ) {
 	val surface = palette.surface
 	val caret = palette.accent
+
+	/** A caret that is a block: behind the character it is on, and faint enough for that to be read on it. */
+	val block = palette.accent.copy(alpha = if (palette.isDark) 0.6f else 0.45f)
 	val selection = palette.accent.copy(alpha = if (palette.isDark) 0.45f else 0.28f)
 	val band = palette.text.copy(alpha = if (palette.isDark) 0.045f else 0.035f)
 	val chip =
@@ -74,12 +77,16 @@ private val UNDER = 1.dp
 private val WAVE = 3.dp
 private val MARKER = 4.dp
 
-/** The editor seen by [view], with the caret where it is [lit] and what is [chosen] in [tones]. */
+/**
+ * The editor seen by [view], in [tones]: with what is [chosen] of it, and each of [carets] (those of what is chosen,
+ * while they are lit) drawn as [shape] says.
+ */
 internal fun DrawScope.editor(
 	view: View,
 	tones: Tones,
-	chosen: Selection,
-	caret: Caret?,
+	chosen: Selections,
+	carets: List<Caret>,
+	shape: CaretShape,
 ) {
 	val frame = view.frame()
 	val setting = view.setting
@@ -87,8 +94,8 @@ internal fun DrawScope.editor(
 
 	clipRect(left = frame.gutter) {
 		// The band behind the line the caret is in, the whole of what is seen wide.
-		if (view.band && chosen.isEmpty)
-			view.text.lineOf(chosen.head).let { head ->
+		if (view.band && chosen.primary.isEmpty)
+			view.text.lineOf(chosen.primary.head).let { head ->
 				frame.rows.filter { it.line == head }.forEach {
 					drawRect(tones.band, Offset(0f, it.top), Size(size.width, it.bottom - it.top))
 				}
@@ -102,9 +109,17 @@ internal fun DrawScope.editor(
 				for (back in block.backs)
 					for (box in back.boxes)
 						filled(back.look.background, box)
-				if (!chosen.isEmpty && chosen.from <= block.until && chosen.until > block.from)
-					for (box in block.boxes(maxOf(chosen.from, block.from), chosen.until))
-						filled(tones.selection, box)
+				for (range in chosen.ranges)
+					if (!range.isEmpty && range.from <= block.until && range.until > block.from)
+						for (box in block.boxes(maxOf(range.from, block.from), range.until))
+							filled(tones.selection, box)
+				// A block is under the character it is on, which is then read as it is written.
+				if (shape == CaretShape.Block)
+					for (caret in carets)
+						if (frame.holding(caret) === shown)
+							view.cell(caret)?.let {
+								filled(tones.block, it.translate(-left, -shown.top))
+							}
 				drawIntoCanvas(block.laid::paint)
 				for (under in block.unders)
 					under.look.underline?.let { line ->
@@ -118,46 +133,73 @@ internal fun DrawScope.editor(
 			}
 		}
 
-		caret?.let(view::box)?.let { at ->
-			val wide =
-				CARET
-					.toPx()
-					.roundToInt()
-					.coerceAtLeast(1)
-					.toFloat()
-			val tall = minOf(line, ceil(setting.size * 1.3f))
-			// Never off the far edge of what rows are broken at, where it follows spaces that hang over it.
-			val x =
-				if (view.wrap)
-					at.left.coerceAtMost(size.width - view.insets.bar - wide)
-				else
-					at.left
+		when (shape) {
+			CaretShape.Bar -> carets.forEach { bar(view, frame, tones, it) }
+			CaretShape.Underline ->
+				for (caret in carets)
+					view.cell(caret)?.let { cell ->
+						val thick = CARET.toPx().roundToInt().coerceAtLeast(1)
 
-			// About where it is, and between the characters beside it: after what the one before it is drawn on,
-			// which may be past where the next begins, and before what the one after it is; halfway, where
-			// there is no room for both. Never far from where it is, whatever was made of the characters.
-			val clear = view.clear(caret)
-			val from = clear.from ?: Float.NEGATIVE_INFINITY
-			val until = (clear.until ?: Float.POSITIVE_INFINITY) - wide
-			val centred = x - wide / 2
-			val reach = setting.size * NEAR
-			val placed =
-				if (from <= until)
-					centred.coerceIn(from, until)
-				else
-					(from + until) / 2
-
-			drawRect(
-				tones.caret,
-				Offset(
-					floor(placed.coerceIn(centred - reach, centred + reach)).coerceAtLeast(frame.gutter),
-					at.top + floor((line - tall) / 2),
-				),
-				Size(wide, tall),
-			)
+						filled(
+							tones.caret,
+							Rect(
+								cell.left.coerceAtLeast(frame.gutter),
+								// Under the letters, and never under the row.
+								minOf(floor(cell.top + setting.baseline) + thick, cell.bottom - thick),
+								cell.right,
+								minOf(floor(cell.top + setting.baseline) + 2 * thick, cell.bottom),
+							),
+						)
+					}
+			// Drawn already, under the text.
+			CaretShape.Block -> Unit
 		}
 	}
 	gutter(view, frame, tones, chosen)
+}
+
+/** [caret] as a bar between the characters it is between, where it is in sight. */
+private fun DrawScope.bar(view: View, frame: Frame, tones: Tones, caret: Caret) {
+	val setting = view.setting
+	val line = setting.line
+	val at = view.box(caret) ?: return
+
+	val wide =
+		CARET
+			.toPx()
+			.roundToInt()
+			.coerceAtLeast(1)
+			.toFloat()
+	val tall = minOf(line, ceil(setting.size * 1.3f))
+	// Never off the far edge of what rows are broken at, where it follows spaces that hang over it.
+	val x =
+		if (view.wrap)
+			at.left.coerceAtMost(size.width - view.insets.bar - wide)
+		else
+			at.left
+
+	// About where it is, and between the characters beside it: after what the one before it is drawn on,
+	// which may be past where the next begins, and before what the one after it is; halfway, where
+	// there is no room for both. Never far from where it is, whatever was made of the characters.
+	val clear = view.clear(caret)
+	val from = clear.from ?: Float.NEGATIVE_INFINITY
+	val until = (clear.until ?: Float.POSITIVE_INFINITY) - wide
+	val centred = x - wide / 2
+	val reach = setting.size * NEAR
+	val placed =
+		if (from <= until)
+			centred.coerceIn(from, until)
+		else
+			(from + until) / 2
+
+	drawRect(
+		tones.caret,
+		Offset(
+			floor(placed.coerceIn(centred - reach, centred + reach)).coerceAtLeast(frame.gutter),
+			at.top + floor((line - tall) / 2),
+		),
+		Size(wide, tall),
+	)
 }
 
 /** [box] filled with [color], its sides on whole pixels: two boxes that meet share an edge, and neither shows through. */
@@ -275,7 +317,7 @@ private fun DrawScope.painted(paragraph: Paragraph, x: Float, y: Float) =
  * of lines added or changed, and a marker between rows where lines were taken out; on the editor's own ground, so
  * that text scrolled sideways goes under it.
  */
-private fun DrawScope.gutter(view: View, frame: Frame, tones: Tones, chosen: Selection) {
+private fun DrawScope.gutter(view: View, frame: Frame, tones: Tones, chosen: Selections) {
 	if (frame.gutter <= 0f || frame.rows.isEmpty())
 		return
 
@@ -287,7 +329,7 @@ private fun DrawScope.gutter(view: View, frame: Frame, tones: Tones, chosen: Sel
 
 	drawRect(tones.surface, Offset.Zero, Size(frame.gutter, size.height))
 	if (numbers) {
-		val head = rope.lineOf(chosen.head)
+		val head = rope.lineOf(chosen.primary.head)
 		val right =
 			frame.gutter - insets.between - (if (view.marked) insets.mark else 0f) -
 				insets.between / 2

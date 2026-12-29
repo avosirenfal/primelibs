@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import prime.decoration.Decorations
 import prime.text.Change
 import prime.text.Rope
+import prime.text.changed
 import prime.ui.Palette
 import prime.ui.PrimeTheme
 
@@ -59,6 +61,9 @@ internal class Stage(
 	var size by mutableStateOf(size)
 
 	val controller = EditorController()
+
+	/** The keys the caller takes for itself: none, unless a test says. */
+	var onKey: (KeyEvent) -> Boolean = { false }
 	val events = ArrayList<EditorEvent>()
 
 	@Composable
@@ -71,12 +76,15 @@ internal class Stage(
 						events += event
 						if (event is EditorEvent.Replaced)
 							rope = rope.changed(Change(event.from, event.until, event.text))
+						if (event is EditorEvent.Edited)
+							rope = rope.changed(event.changes)
 					},
 					Modifier.fillMaxSize().testTag(TAG),
 					controller,
 					decorations = onto,
 					options = options,
 					style = style,
+					onKey = { onKey(it) },
 				)
 			}
 		}

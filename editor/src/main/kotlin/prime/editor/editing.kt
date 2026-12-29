@@ -7,15 +7,19 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import kotlinx.collections.immutable.toPersistentList
 import prime.decoration.Decorations
 import prime.decoration.Step
 import prime.decoration.through
 import prime.text.Change
 import prime.text.Rope
 import prime.text.Selection
+import prime.text.Selections
+import prime.text.changed
 import prime.text.characterAfter
 import prime.text.characterAt
 import prime.text.characterBefore
+import prime.text.find
 import prime.text.wordAfter
 import prime.text.wordAt
 import prime.text.wordBefore
@@ -47,10 +51,10 @@ private enum class Kind {
 	Rubbing,
 }
 
-/** A run of changes, as its last left it: of [kind], the caret at [caret], made at [at]. */
+/** A run of changes, as its last left it: of [kind], the carets at [carets], made at [at]. */
 private class Typed(
 	val kind: Kind,
-	val caret: Int,
+	val carets: Selections,
 	val at: ComparableTimeMark,
 )
 
@@ -77,12 +81,34 @@ internal class Editing(
 	/** Whether the user has changed the text since the caller last gave one. */
 	private var awaited = false
 
-	/** What is selected, and whether the caret leans back to the end of the row before ([Caret]). */
-	var selection = Selection(text.length)
+	/**
+	 * What is selected: one range, or several where there may be ([multiple]); and whether the primary's caret
+	 * leans back to the end of the row before ([Caret]).
+	 */
+	var selections = Selections.of(Selection(text.length))
 		private set
 	private var leaning = false
 
+	/** The primary range: all that is selected, where there is one caret. */
+	val selection: Selection get() = selections.primary
+
+	/** The primary's caret, and every range's, in the text's order. */
 	val caret: Caret get() = Caret(selection.head, leaning)
+	val carets: List<Caret> get() = selections.ranges.indices.map(::caret)
+
+	/** The caret of the range at [index]. */
+	private fun caret(index: Int): Caret =
+		Caret(selections.ranges[index].head, leaning && index == selections.main)
+
+	/** Whether there may be more than one range: the composable's, set as it is drawn. Where not, the primary is all. */
+	var multiple = false
+		set(value) {
+			field = value
+			if (!value && !selections.isSingle) {
+				chosen(selections)
+				said()
+			}
+		}
 
 	/** The last changes made to the text, by the user or by the caller, the oldest first. */
 	private var history: List<Step> = emptyList()
@@ -110,13 +136,13 @@ internal class Editing(
 	private var run: Typed? = null
 
 	/** What the caller was last told is selected, or asked for and got. */
-	private var told: Selection? = null
+	private var told: Selections? = null
 
 	/** Whether the text has been shown yet: its caret is scrolled to when it first is. */
 	private var opened = false
 
-	/** How far across the caret is to be kept as it goes up and down rows: where it was when it began to. */
-	private var wanted: Double? = null
+	/** How far across each caret is to be kept as it goes up and down rows: where it was when it began to. */
+	private var wanted: List<Double>? = null
 
 	/**
 	 * The caller's [text] and [session], what it draws onto the text ([onto]), and what it asked through the
@@ -138,18 +164,21 @@ internal class Editing(
 				history = emptyList()
 				run = null
 				view.opened()
-				chosen(Selection(text.length))
+				chosen(Selections.of(Selection(text.length)))
 				reveal = true
 			}
 		} else {
 			val answering = awaited
 
+			// What the caller says it made of the text, where it says: made here as it says them, and so found
+			// to be the text given.
+			asked.edit?.let { made(it, text) }
 			if (taken(text) != null)
 				// What was typed made into something else by the caller goes on being typed; anything else the
 				// caller did to the text ends what was being typed.
 				run =
-					run?.takeIf { answering && selection.isEmpty }?.let {
-						Typed(it.kind, selection.head, it.at)
+					run?.takeIf { answering && selections.ranges.all { it.isEmpty } }?.let {
+						Typed(it.kind, selections, it.at)
 					}
 		}
 		if (onto !== given || carried !== history) {
@@ -162,7 +191,7 @@ internal class Editing(
 		asked.select?.let {
 			chosen(it)
 			run = null
-			if (selection == it)
+			if (selections == it)
 				told = it
 			reveal = true
 		}
@@ -199,7 +228,7 @@ internal class Editing(
 			return null
 		}
 
-		val had = selection
+		val had = selections
 
 		changed(change, text)
 		chosen(had.moved(change))
@@ -208,15 +237,39 @@ internal class Editing(
 	}
 
 	/**
+	 * The caller says the text it gives next ([next]) is this one with [changes] made to it: where that is so, they
+	 * are made, each by itself, so that what is drawn onto the text is carried over each and not over all that lies
+	 * between the first and the last. Where it is not so, nothing is done, and the text is taken as any other.
+	 */
+	private fun made(changes: List<Change>, next: Rope) {
+		val apart = changes.zipWithNext().all { (one, other) -> one.until <= other.from }
+
+		if (awaited || !apart || changes.isEmpty() || changes.last().until > rope.length ||
+			rope.changed(changes).differing(next) != null
+		)
+			return
+
+		val had = selections
+
+		changes.asReversed().forEach {
+			if (!it.isNothing)
+				changed(it, rope.changed(it), changes.size)
+		}
+		run = null
+		chosen(had.moved(changes))
+	}
+
+	/**
 	 * The text is [after], by [change]: written down, what is drawn onto the text carried over the change, and
 	 * what is seen kept where it was. The text is then ready to be painted as it is, before anything is composed
 	 * again: what a key changed is drawn ahead of the frame (sight.kt).
 	 */
-	private fun changed(change: Change, after: Rope) {
+	private fun changed(change: Change, after: Rope, together: Int = 1) {
 		val before = rope
 
 		rope = after
-		history = (history + Step(before, change, after)).takeLast(STEPS)
+		// All of what was done at once is kept, however many places it was done in.
+		history = (history + Step(before, change, after)).takeLast(maxOf(STEPS, 2 * together))
 		carry(given)
 		view.changed(before, change)
 	}
@@ -231,12 +284,14 @@ internal class Editing(
 	/** [offset], or where the character it is inside of begins: no caret is ever inside a character. */
 	private fun whole(offset: Int): Int = rope.characterAt(offset.coerceIn(0, rope.length))
 
-	/** [selection] selected, as near as the text allows. */
-	private fun chosen(selection: Selection, leaning: Boolean = false) {
-		val within = Selection(whole(selection.anchor), whole(selection.head))
+	/** [selections] selected, as near as the text allows: the primary alone, where there may be one range only. */
+	private fun chosen(selections: Selections, leaning: Boolean = false) {
+		val within =
+			(if (multiple) selections else selections.alone)
+				.each { Selection(whole(it.anchor), whole(it.head)) }
 
-		if (within != this.selection || leaning != this.leaning) {
-			this.selection = within
+		if (within != this.selections || leaning != this.leaning) {
+			this.selections = within
 			this.leaning = leaning
 			wanted = null
 			stirred++
@@ -246,8 +301,8 @@ internal class Editing(
 
 	/** What is selected said to the controller, for whoever reads it there. */
 	private fun said() {
-		if (controller.selection != selection)
-			controller.selection = selection
+		if (controller.selections != selections)
+			controller.selections = selections
 	}
 
 	/** The caret scrolled to. */
@@ -255,7 +310,7 @@ internal class Editing(
 
 	/** The caller told where the caret is, where it is not where it was last told: once for all a frame's moves. */
 	fun flush() {
-		val now = selection
+		val now = selections
 
 		if (told != now) {
 			told = now
@@ -264,42 +319,69 @@ internal class Editing(
 	}
 
 	/** Something asked of the caller, which it does itself: [event] of what is selected now. */
-	fun ask(event: (Selection) -> EditorEvent) {
-		told = selection
-		onEvent(event(selection))
+	fun ask(event: (Selections) -> EditorEvent) {
+		told = selections
+		onEvent(event(selections))
 	}
 
 	fun ask(event: EditorEvent) = onEvent(event)
 
 	/**
-	 * The caret put at [to] by the user, with what is between it and where what is selected began selected where
-	 * that is [extended]: nothing typed after goes on from before. The caret is scrolled to, unless it is not to
-	 * be ([reveal]).
+	 * The primary's caret put at [to] by the user. Where that is [extended], what is between it and where the
+	 * primary began is selected, and the other ranges are left; otherwise it is the only caret there is. Nothing
+	 * typed after goes on from before. The caret is scrolled to, unless it is not to be ([reveal]).
 	 */
 	fun move(to: Caret, extended: Boolean = false, reveal: Boolean = true) =
 		select(
-			Selection(if (extended) selection.anchor else to.offset, to.offset),
+			if (extended)
+				selections.primary(Selection(selection.anchor, to.offset))
+			else
+				Selections.of(Selection(to.offset)),
 			to.leaning,
 			reveal,
 		)
 
-	/** [selection] selected, by the user. */
-	fun select(selection: Selection, leaning: Boolean = false, reveal: Boolean = true) {
-		val had = this.selection
+	/** [selection] selected, and nothing else, by the user. */
+	fun select(selection: Selection, leaning: Boolean = false, reveal: Boolean = true) =
+		select(Selections.of(selection), leaning, reveal)
 
-		chosen(selection, leaning)
-		if (this.selection != had)
+	/** [selections] selected, by the user. */
+	fun select(selections: Selections, leaning: Boolean = false, reveal: Boolean = true) {
+		val had = this.selections
+
+		chosen(selections, leaning)
+		if (this.selections != had)
 			run = null
 		said()
 		if (reveal)
 			reveal()
 	}
 
-	/** The caret a character on, or back: a word, where it is by [word]. What is selected is left for its end. */
-	fun step(forward: Boolean, word: Boolean, extended: Boolean) {
-		val head = selection.head
+	/**
+	 * Every caret put where [to] says the one of the range at an index goes, by the user: with what is between it
+	 * and where its range began selected, where that is [extended].
+	 */
+	private fun carried(extended: Boolean, to: (Int) -> Caret) {
+		var lean = false
 
-		move(
+		val moved =
+			selections.ranges.mapIndexed { index, range ->
+				val at = to(index)
+
+				if (index == selections.main)
+					lean = at.leaning
+				Selection(if (extended) range.anchor else at.offset, at.offset)
+			}
+
+		select(Selections.of(moved, selections.main), lean)
+	}
+
+	/** Each caret a character on, or back: a word, where it is by [word]. What is selected is left for its end. */
+	fun step(forward: Boolean, word: Boolean, extended: Boolean) =
+		carried(extended) { index ->
+			val range = selections.ranges[index]
+			val head = range.head
+
 			Caret(
 				when {
 					word ->
@@ -307,41 +389,137 @@ internal class Editing(
 							rope.wordAfter(head)
 						else
 							rope.wordBefore(head)
-					!extended && !selection.isEmpty -> if (forward) selection.until else selection.from
+					!extended && !range.isEmpty -> if (forward) range.until else range.from
 					forward -> rope.characterAfter(head)
 					else -> rope.characterBefore(head)
 				},
-			),
-			extended,
-		)
-	}
+			)
+		}
 
 	/**
-	 * The caret [by] rows down (up, where less than none), as far across as it was when it began to go up or down.
+	 * Each caret [by] rows down (up, where less than none), as far across as it was when it began to go up or down.
 	 * From the last row, one row down is the text's end, and from the first, one up its start.
 	 */
 	fun rows(by: Int, extended: Boolean, page: Boolean = false) {
-		val x = wanted ?: view.across(caret)
-		val to = view.stepped(caret, by, x)
+		val across =
+			wanted?.takeIf { it.size == selections.size }
+				?: selections.ranges.indices.map { view.across(caret(it)) }
 
-		when {
-			to != null -> move(to, extended)
-			!page -> move(Caret(if (by > 0) rope.length else 0), extended)
-			// A page from the last row is nowhere to go: the caret is shown where it is.
-			else -> reveal()
+		carried(extended) { index ->
+			view.stepped(caret(index), by, across[index])
+				// A page from the last row is nowhere to go: the caret is shown where it is.
+				?: if (page)
+					caret(index)
+				else
+					Caret(if (by > 0) rope.length else 0)
 		}
-		wanted = x
+		// Carets that came together are one, which begins again from where it is.
+		wanted = across.takeIf { it.size == selections.size }
 	}
 
-	/** The caret at its row's start or [end], or at the text's ([whole]). */
+	/** Each caret at its row's start or [end], or at the text's ([whole]). */
 	fun edge(end: Boolean, extended: Boolean, whole: Boolean = false) =
-		move(
+		carried(extended) { index ->
 			if (whole)
 				Caret(if (end) rope.length else 0)
 			else
-				view.edge(caret, end),
-			extended,
+				view.edge(caret(index), end)
+		}
+
+	/**
+	 * A caret put at [at] beside those there are, by the user, and made the primary; or, where there is a caret
+	 * there already and it is not the only one, that one taken away. Where there may be one range only, the caret
+	 * is put there. Whether there is a caret there after.
+	 */
+	fun add(at: Caret): Boolean {
+		val there = selections.ranges.indexOfFirst { it.isEmpty && it.head == at.offset }
+		val taken = multiple && there >= 0 && !selections.isSingle
+
+		select(
+			when {
+				!multiple -> Selections.of(Selection(at.offset))
+				taken -> selections.without(there)
+				else -> selections.with(Selection(at.offset))
+			},
+			at.leaning && !taken,
+			reveal = false,
 		)
+
+		return !taken
+	}
+
+	/**
+	 * A caret added a row under every caret there is ([below]), or over it, as far across as that one is; the one
+	 * added for the primary is the primary. Nothing, where there may be one range only.
+	 */
+	fun addRow(below: Boolean) {
+		if (!multiple)
+			return
+
+		val by = if (below) 1 else -1
+
+		val added =
+			selections.ranges.indices.map { index ->
+				view
+					.stepped(
+						caret(index),
+						by,
+						view.across(caret(index)),
+					)?.let { Selection(it.offset) }
+			}
+
+		val more = added.filterNotNull()
+
+		if (more.isEmpty())
+			return reveal()
+
+		// The one under the primary; where the primary had no row to go to, the furthest of those added.
+		val primary =
+			added[selections.main]?.let(more::indexOf)
+				?: if (below) more.lastIndex else 0
+
+		select(Selections.of(selections.ranges + more, selections.size + primary))
+	}
+
+	/**
+	 * What the primary selects found where it next is in the text, after the primary and then from the text's
+	 * start, and selected with what is: the primary, and scrolled to. Where a caret selects nothing, the word it is
+	 * in is selected first. Nothing, where there may be one range only.
+	 */
+	fun selectNext() {
+		if (!multiple)
+			return
+		if (selection.isEmpty)
+			return select(
+				selections.each { range ->
+					if (range.isEmpty)
+						rope.wordAt(range.head).let { Selection(it.first, it.second) }
+					else
+						range
+				},
+			)
+
+		val sought = rope.slice(selection.from, selection.until)
+		var from = selection.until
+		var around = false
+
+		while (true) {
+			val found = rope.find(sought, from)
+
+			when {
+				found < 0 && around -> return reveal()
+				found < 0 -> {
+					around = true
+					from = 0
+				}
+				// Come round to where it began.
+				around && found >= selection.from -> return reveal()
+				selections.ranges.any { found < it.until && found + sought.length > it.from } ->
+					from = found + 1
+				else -> return select(selections.with(Selection(found, found + sought.length)))
+			}
+		}
+	}
 
 	/** What a press at [at] selects by [grain]: the place, the word there, or the line. */
 	fun grasp(at: Caret, grain: Grain): Selection =
@@ -368,66 +546,82 @@ internal class Editing(
 		)
 	}
 
-	/** [change] made by the user, told: going on from the run before where it is of [kind] and begins where that ended. */
-	private fun replaced(change: Change, kind: Kind?, begins: Int, ends: Int) {
+	/**
+	 * [changes] made by the user, one to each range and in their order, with [after] selected then; told as one
+	 * thing done, going on from the run before where it is of [kind] and begins where that ended.
+	 */
+	private fun replaced(changes: List<Change>, kind: Kind?, after: Selections) {
 		val now = time.markNow()
 		val joined =
 			run?.let {
-				kind != null && it.kind == kind && it.caret == begins &&
+				kind != null && it.kind == kind && it.carets == selections &&
 					now - it.at <= PAUSE
 			} ==
 				true
 
-		changed(change, rope.changed(change))
+		// The last first: a change moves nothing that is before it.
+		changes.asReversed().forEach {
+			if (!it.isNothing)
+				changed(it, rope.changed(it), changes.size)
+		}
 		awaited = true
-		chosen(Selection(change.from + change.text.length))
-		run = kind?.let { Typed(it, ends, now) }
-		told = selection
+		chosen(after)
+		run = kind?.let { Typed(it, selections, now) }
+		told = selections
 		view.tip = null
 		stirred++
 		said()
 		reveal()
+
+		// With one caret left it is told as a change in one place; with several, as theirs, whatever of them changed.
+		val made = changes.filterNot { it.isNothing }
+
 		onEvent(
-			EditorEvent.Replaced(change.from, change.until, change.text, joined, selection),
+			made.singleOrNull()?.takeIf { selections.isSingle }?.let {
+				EditorEvent.Replaced(it.from, it.until, it.text, joined, selection)
+			}
+				?: EditorEvent.Edited(made.toPersistentList(), joined, selections),
 		)
 	}
 
-	/** [text] typed: put in place of what is selected, or at the caret. */
+	/** [text] typed: put in place of what is selected, or at the caret, of every range. */
 	fun type(text: String) {
-		val change = Change(selection.from, selection.until, text)
+		val changes = selections.replacing(text)
 
 		// What replaces a selection goes on from nothing (a selection made ended what went before), and is gone on from.
-		if (!change.isNothing)
-			replaced(
-				change,
-				Kind.Typing.takeIf { '\n' !in text },
-				change.from,
-				change.from + text.length,
-			)
+		if (changes.any { !it.isNothing })
+			replaced(changes, Kind.Typing.takeIf { '\n' !in text }, selections.after(changes))
 	}
 
 	/**
-	 * What is selected taken out; where nothing is, the character before the caret (the one after, [forward]), or
-	 * the [word] there. A line's end is taken out as a character is, joining the lines.
+	 * What is selected taken out, of every range; where a range selects nothing, the character before its caret
+	 * (the one after, [forward]), or the [word] there. A line's end is taken out as a character is, joining the lines.
 	 */
 	fun remove(forward: Boolean, word: Boolean) {
-		val head = selection.head
-		val (from, until) =
-			when {
-				!selection.isEmpty -> selection.from to selection.until
-				word && forward -> head to rope.wordAfter(head)
-				word -> rope.wordBefore(head) to head
-				forward -> head to rope.characterAfter(head)
-				else -> rope.characterBefore(head) to head
+		// What two carets would both take out is taken out once.
+		val taken =
+			selections.each { range ->
+				val head = range.head
+
+				when {
+					!range.isEmpty -> range
+					word && forward -> Selection(head, rope.wordAfter(head))
+					word -> Selection(rope.wordBefore(head), head)
+					forward -> Selection(head, rope.characterAfter(head))
+					else -> Selection(rope.characterBefore(head), head)
+				}
 			}
 
 		// Nothing there to take out: the caret is shown where it is.
-		if (from == until)
+		if (taken.ranges.all { it.isEmpty })
 			return reveal()
 
-		// One character rubbed out at the caret goes on from the one rubbed out before it.
-		val rubbed = selection.isEmpty && !forward && !word && rope[from] != '\n'
+		// One character rubbed out at each caret goes on from the one rubbed out before it.
+		val rubbed =
+			!forward && !word && selections.ranges.all { it.isEmpty } &&
+				taken.ranges.none { !it.isEmpty && rope[it.from] == '\n' }
+		val changes = taken.replacing("")
 
-		replaced(Change(from, until, ""), Kind.Rubbing.takeIf { rubbed }, until, from)
+		replaced(changes, Kind.Rubbing.takeIf { rubbed }, taken.after(changes))
 	}
 }

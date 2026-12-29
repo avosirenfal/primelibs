@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
@@ -208,7 +209,7 @@ internal class Keys(
 		if (foreign || (alt && !MAC))
 			return false
 
-		val chosen = editing.selection
+		val chosen = editing.selections
 		// Neither a shortcut's key nor Option's.
 		val bare = !primary && !alt
 
@@ -254,8 +255,10 @@ internal class Keys(
 			key == Key.Delete -> editing.remove(forward = true, word = word)
 			(key == Key.Enter || key == Key.NumPadEnter) && bare -> editing.type("\n")
 			key == Key.Tab && bare && !shift -> editing.type("\t")
-			key == Key.Escape && bare && !shift && !chosen.isEmpty ->
-				editing.select(Selection(chosen.head))
+			// The other carets let go first, and then what the one that is left selects.
+			key == Key.Escape && bare && !shift && !chosen.isSingle -> editing.select(chosen.alone)
+			key == Key.Escape && bare && !shift && !chosen.primary.isEmpty ->
+				editing.select(Selection(chosen.primary.head))
 			else -> return false
 		}
 
@@ -292,6 +295,8 @@ private const val REACH = 2f
  * the keyboard with [focus]; a second press at the same place selects the word there, a third the line; dragging
  * selects, by words or lines where it began with one, and scrolls where the pointer is held past an edge. The other
  * button's press puts the caret there, unless it is in what is selected, and is left for whoever opens a menu on it.
+ * Where there may be several carets, a press with Alt held puts one there beside those there are, or takes away
+ * the one that is there, and dragging on from it selects from the one it put.
  * Where there is something to [follow] from a place in the text, a press with the primary modifier held puts the
  * caret there and follows it, and selects nothing.
  */
@@ -341,13 +346,24 @@ internal fun Modifier.pointed(
 					where = down.position
 					focus()
 
+					// A caret beside the others is put by one press: there is no word of them all to select.
+					val beside = editing.multiple && currentEvent.keyboardModifiers.isAltPressed
+
+					if (beside)
+						presses = 1
+
 					val grain = Grain.entries[presses - 1]
 
-					if (grain == Grain.Character)
-						editing.move(place, currentEvent.keyboardModifiers.isShiftPressed)
-					else
-						editing.select(editing.grasp(place, grain))
 					down.consume()
+					if (beside) {
+						// One taken away leaves nothing to drag on from.
+						if (!editing.add(place))
+							return@awaitEachGesture
+					} else if (grain == Grain.Character) {
+						editing.move(place, currentEvent.keyboardModifiers.isShiftPressed)
+					} else {
+						editing.select(editing.grasp(place, grain))
+					}
 
 					val grasped = editing.selection
 					var held = down.position
@@ -393,10 +409,11 @@ internal fun Modifier.pointed(
 						scrolling?.cancel()
 					}
 				} else if (buttons.isSecondaryPressed) {
-					val chosen = editing.selection
-
 					focus()
-					if (chosen.isEmpty || place.offset !in chosen.from..chosen.until)
+					if (editing.selections.ranges.none {
+							!it.isEmpty && place.offset in it.from..it.until
+						}
+					)
 						editing.move(place)
 				}
 			}

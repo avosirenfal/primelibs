@@ -2,13 +2,13 @@ package prime.editor
 
 import androidx.compose.ui.graphics.isSpecified
 import prime.decoration.Look
-import prime.text.Selection
+import prime.text.Selections
 
 /*
  * What an event changed of what an editor draws, for that to be drawn ahead of the frame (prime.window's ahead.kt).
  *
  * The editor is painted from what is in sight (the pieces of the text laid out, where each is, the gutter beside
- * them), from what is selected, and from the caret. A letter typed, a character rubbed out or the caret moved along
+ * them), from what is selected, and from the carets. A letter typed, a character rubbed out or the caret moved along
  * its row leaves all of that as it was but for the rows of a piece or two; a line broken, a row that wraps onto
  * another, anything scrolled, leaves little of it as it was. Which of the two an event was is found by comparing
  * what was painted last with what would be painted now, piece by piece: where they are laid out alike, and differ
@@ -33,10 +33,10 @@ private data class Strip(
 	val left: Float,
 	val laid: Laid,
 	val painted: List<Stretch>,
-	/** What of it is selected: past its end, where what is selected goes on after it. */
-	val chosen: IntRange?,
-	/** The caret, where it is lit and in this piece. */
-	val caret: Caret?,
+	/** What of it is selected, of each range that selects any of it: past its end, where the range goes on after it. */
+	val chosen: List<IntRange>,
+	/** The carets that are lit and in this piece. */
+	val carets: List<Caret>,
 	/** Whether the band behind the caret's line is behind it. */
 	val banded: Boolean,
 	/** The number beside it, where it is its line's first piece and lines are numbered, and whether it is the caret's. */
@@ -53,6 +53,7 @@ internal class Sight private constructor(
 	private val gutter: Float,
 	private val origin: Float,
 	private val whole: Boolean,
+	private val shape: CaretShape,
 	private val strips: List<Strip>,
 ) {
 	/**
@@ -63,6 +64,7 @@ internal class Sight private constructor(
 	 */
 	fun differing(now: Sight, most: Float): ClosedFloatingPointRange<Float>? {
 		if (gutter != now.gutter || origin != now.origin || whole != now.whole ||
+			shape != now.shape ||
 			strips.size != now.strips.size
 		)
 			return null
@@ -84,16 +86,18 @@ internal class Sight private constructor(
 	}
 
 	companion object {
-		/** What [view] shows now, painted with [chosen] selected and the caret at [caret], where it is lit. */
-		fun of(view: View, chosen: Selection, caret: Caret?): Sight {
+		/** What [view] shows now, painted with [chosen] selected and [carets], those that are lit, drawn as [shape]. */
+		fun of(view: View, chosen: Selections, carets: List<Caret>, shape: CaretShape): Sight {
 			val frame = view.frame()
-			val head = view.text.lineOf(chosen.head)
-			val holding = caret?.let(frame::holding)
+			val primary = chosen.primary
+			val head = view.text.lineOf(primary.head)
+			val holding = carets.groupBy(frame::holding)
 
 			return Sight(
 				frame.gutter,
 				frame.origin,
 				frame.whole,
+				shape,
 				frame.shown.map { shown ->
 					val block = shown.block
 					val line = block.piece.line
@@ -106,18 +110,16 @@ internal class Sight private constructor(
 						block.runs
 							.filter { it.look.paints }
 							.map { Stretch(it.from - block.from, it.until - block.from, it.look) },
-						chosen
-							.takeIf { !it.isEmpty && it.from <= block.until && it.until > block.from }
-							?.let {
+						chosen.ranges
+							.filter { !it.isEmpty && it.from <= block.until && it.until > block.from }
+							.map {
 								maxOf(
 									it.from,
 									block.from,
 								) - block.from..minOf(it.until, block.until + 1) - block.from
 							},
-						caret
-							?.takeIf { shown === holding }
-							?.let { Caret(it.offset - block.from, it.leaning) },
-						view.band && chosen.isEmpty && line == head,
+						holding[shown].orEmpty().map { Caret(it.offset - block.from, it.leaning) },
+						view.band && primary.isEmpty && line == head,
 						(line to (line == head)).takeIf { view.numbers && block.piece.index == 0 },
 					)
 				},

@@ -24,6 +24,7 @@ import prime.decoration.Note
 import prime.decoration.Underline
 import prime.text.Change
 import prime.text.Rope
+import prime.text.characterAfter
 import prime.ui.Dims
 import prime.ui.Space
 
@@ -1133,6 +1134,68 @@ internal class View(
 		return by + cut - pulled
 	}
 
+	/** Scrolled [count] of [of] down the text (up it, where less than none). */
+	fun paged(count: Int, of: Extent) {
+		val rows = (height / line).toInt()
+
+		scroll(
+			count * line *
+				when (of) {
+					Extent.Row -> 1
+					Extent.HalfPage -> (rows / 2).coerceAtLeast(1)
+					Extent.Page -> page
+				},
+		)
+	}
+
+	/**
+	 * Scrolled so that [line] of the text, the first being 0, is at the top, the middle or the foot of what is
+	 * seen, as near as the text's ends allow.
+	 */
+	fun bring(line: Int, to: Edge) {
+		if (height <= 0f)
+			return
+
+		val at = line.coerceIn(0, rope.lines - 1)
+		val pieces =
+			if (wrap)
+				line(at).pieces
+			else
+				1
+		val tall = (0 until pieces).sumOf { tall(Piece(at, it)).toDouble() }.toFloat()
+
+		anchor = Piece(at, 0)
+		into =
+			when (to) {
+				Edge.Top -> 0f
+				Edge.Centre -> floor((tall - height) / 2)
+				Edge.Bottom -> tall + insets.under - height
+			}
+		settle()
+		// The first line at the top has the room over it that it has when nothing is scrolled.
+		if (anchor == Piece.First && into <= 0f)
+			into = -insets.top
+		changed()
+	}
+
+	/**
+	 * The lines of the text in sight, the first being 0: those seen whole, or the one seen in part where none is
+	 * seen whole. None, where nothing is seen.
+	 */
+	fun inSight(): IntRange? {
+		val rows = frame().rows
+
+		if (rows.isEmpty())
+			return null
+
+		val whole = rows.filter { it.first && it.top >= -0.5f && it.bottom <= height + 0.5f }
+
+		return if (whole.isEmpty())
+			rows.first().line..rows.first().line
+		else
+			whole.first().line..whole.last().line
+	}
+
 	/** Scrolled [by] pixels sideways: how far it went. */
 	fun slide(by: Float): Float {
 		if (wrap || by == 0f)
@@ -1417,6 +1480,24 @@ internal class View(
 		val y = shown.top + block.laid.row(within) * line
 
 		return Rect(x, y, x, y + line)
+	}
+
+	/**
+	 * Where the character after [caret] is drawn, in what the text is seen in: from its place to the next one's
+	 * on its row, the height of the row; as wide as a space, where there is none on the row (a line's end, the
+	 * text's). None where it is not in sight.
+	 */
+	fun cell(caret: Caret): Rect? {
+		val at = box(caret) ?: return null
+		val offset = caret.offset
+
+		val next =
+			offset
+				.takeIf { it < rope.length && rope[it] != '\n' }
+				?.let { box(Caret(rope.characterAfter(it), leaning = true)) }
+				?.takeIf { it.top == at.top && it.left > at.left }
+
+		return Rect(at.left, at.top, next?.left ?: (at.left + setting.advance), at.bottom)
 	}
 
 	/** Where [caret], in sight, may be drawn without touching the characters beside it, in what the text is seen in. */

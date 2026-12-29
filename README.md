@@ -51,10 +51,10 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 | `ui` | The component library: theme, palette and type; buttons, fields, switches, sliders, selects and combo boxes; lists, tables and reorderable rows; menus and context menus; dialogs and modals; scroll areas; split panes, navigation frames, result lists, hover cards, ANSI-coloured text; a colour chooser (`ColourChooser`: a square, a strip, the numbers of whichever model, and an opacity where the colour has one); the palette's colours by name (`PaletteColour`), read and written as text, for a program whose user makes its themes; and `Changer`, the one way a part of a window changes what it shows. | `window`, `values`, `colour`, `platform`, `ffi` |
 | `keys` | Chords and what they are bound to, rebinding, and how a window hears its keys (`HearingKeys`), from the moment it opens. | `platform`, `values` |
 | `settings` | A preferences window: pages, a bindings page that rebinds keys, look and scroll settings, and the preferences file every window shares. | `ui`, `keys`, `appearance`, `stored`, `platform` |
-| `text` | A text of any length as a value (a rope), its changes, and where its words and characters begin. | `values` |
+| `text` | A text of any length as a value (a rope), its changes, what is selected in it (one range, or several: `Selections`), and where its words and characters begin. | `values` |
 | `decoration` | What is drawn onto a text: colours, notes, hints, marks beside lines. | `text` |
 | `syntax` | Highlighting off the drawing thread; a Kotlin lexer. | `text`, `decoration` |
-| `editor` | A text editor component: wrapped, decorated, any length. | `ui`, `text`, `decoration`, `platform` |
+| `editor` | A text editor component: wrapped, decorated, any length; with one caret or several, and a controller a program edits, selects and scrolls it by. | `ui`, `text`, `decoration`, `platform` |
 | `viewport` | Where something on a canvas is looked at from, as a value (`Viewport`), and `ViewportArea`: an area panned by a drag and zoomed by the wheel, which anything can be drawn in. | `ui`, `keys` |
 | `treeview` | A forest drawn on a canvas, laid out across or down, picked, selected and walked by keyboard. | `ui`, `keys`, `viewport` |
 
@@ -120,6 +120,40 @@ another, a scroll, are left to the frame.
 It is on by default, on every way a window is drawn (OpenGL, the CPU, Wayland's shared memory).
 `-Dprime.window.ahead=off` or `PRIME_AHEAD=off` turns it off; `check` leaves it on and says on stderr whenever
 the frame that follows draws the place otherwise than it was drawn ahead.
+
+## An editor with several carets, and one a program drives
+
+`Editor` is given a text and tells what the user did to it (`EditorEvent`); the text, its history and the clipboard
+are its caller's. Everything here is asked for: an editor given nothing more has one caret, a bar, and keys of its
+own, as it always had.
+
+**Several carets** (`EditorOptions(multiple = true)`). What is selected is `prime.text.Selections`: ranges in the
+text's order, each with an anchor and a head, one of them the primary. Ranges that overlap are one, and so is a
+caret with the range it touches; two selections that only meet stay two. Typing, Backspace, Delete, Enter, Tab,
+the arrows and Home and End with Shift and Ctrl held do at every range what they do at one, and what they change is
+told as one thing done (`EditorEvent.Edited`: changes to the text as it was, which `Rope.changed` makes). Copy, cut
+and paste are asked of every range (`Rope.selected` is what they select, a line each; `Selections.pasting` gives a
+line of the clipboard to each range where there are as many of one as of the other). Escape leaves the primary
+alone. A press with Alt held puts a caret there, or takes away the one that is there. The editor binds no other key
+to carets: `EditorController.addCaret(below)` and `selectNext()` are for its caller to bind as it binds its keys
+(with `keys`, so the user can bind them otherwise). Undoing is the caller's: it keeps the `Selections` with each
+text it keeps and gives them back with `select`.
+
+**The caret's shape** is the caller's to say (`EditorOptions.caret`): a bar, a block over the character it is at
+(which is drawn on it and still read), or a line under it.
+
+**A caller that takes the keys.** `onKey` is given every key before the editor, and a key it takes is not typed:
+a caller that takes them all is the only thing that edits. It is told what the pointer selects
+(`EditorEvent.Selected`), and through the controller it
+
+- makes a list of changes and selects ranges after them, as one thing (`edit(changes, selections)`, said before the
+  text that has them is given), or selects ranges alone (`select`);
+- asks which lines are in sight (`visible`) and scrolls (`scroll`): a line to the top, the middle or the bottom
+  (`Scroll.Line`), or by rows, half pages and pages (`Scroll.By`);
+- highlights other ranges as anything is highlighted, with `Decorations`.
+
+What is one step of the history is for whoever keeps the history to say; the editor only says where a change goes
+on from the one before it (`joined`).
 
 ## Fonts
 
