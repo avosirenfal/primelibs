@@ -155,10 +155,14 @@ enum class CaretShape {
 	/** A bar between two characters: what is typed goes there. */
 	Bar,
 
-	/** A block on the character after the caret, which is read through it: a space wide, where there is none. */
+	/**
+	 * A block on the character after the caret, which is read through it: a space wide, where there is none. Of a
+	 * range selected forwards it is on the last character selected, as the ways of editing that draw a block have
+	 * it: what is selected there takes in the character the caret is on.
+	 */
 	Block,
 
-	/** A line under the character after the caret. */
+	/** A line under the character a block would be on. */
 	Underline,
 }
 
@@ -578,10 +582,20 @@ fun Editor(
 
 	/** The carets, where they are painted now: none, while they are out. */
 	fun carets(): List<Caret> =
-		if (shown && out != editing.stirred)
-			editing.carets
-		else
-			emptyList()
+		when {
+			!shown || out == editing.stirred -> emptyList()
+			options.caret == CaretShape.Bar -> editing.carets
+			// A block or a line is on a character: of a range selected forwards, the last of it.
+			else ->
+				editing.selections.ranges.map {
+					Caret(
+						if (it.head > it.anchor)
+							it.head - 1
+						else
+							it.head,
+					)
+				}
+		}
 
 	// What was last painted, and where in the window: what a key changed of it is drawn ahead of the frame.
 	val window = LocalNativeWindow.current

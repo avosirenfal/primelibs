@@ -485,6 +485,12 @@ class CaretsTest {
 			assertTrue(under.count(palette.accent, columns, rows) in 10..40)
 			assertTrue(under.count(palette.accent, columns, 8 until 20) == 0)
 			assertTrue(under.count(palette.accent, 13 until 23, 38 until 68) in 10..40)
+
+			// Of a range selected forwards the line is under the last character selected, not after it.
+			stage.controller.select(Selections.of(Selection(0, 2)))
+			ui.waitForIdle()
+			assertTrue(drawn().count(palette.accent, columns, 20 until 38) in 10..40)
+			assertEquals(0, drawn().count(palette.accent, 37 until 47, 20 until 38))
 		}
 
 	@Test
