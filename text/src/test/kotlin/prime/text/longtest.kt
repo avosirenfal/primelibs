@@ -8,17 +8,18 @@ import org.junit.jupiter.api.Test
 
 /**
  * A megabyte of lines, each [WIDE] long with its line feed and begun with its own number, joined to itself until it
- * is eight gigabytes: a rope shares what it is made of, so this is a few megabytes of memory, and every place in it
- * is known from its number.
+ * is past 2^32 code units: a rope shares what it is made of, so this is a few megabytes of memory, and every place
+ * in it is known from its number.
  */
 internal object Long8 {
 	const val WIDE = 32
 	private const val LINES = 1 shl 15
 
 	val text: Rope =
-		generateSequence(
-			Rope.of((0 until LINES).joinToString("") { line(it) + "\n" }),
-		) { it + it }.first { it.length >= 1L shl 33 }
+		Rope.of((0 until LINES).joinToString("") { line(it) + "\n" }).let { base ->
+			generateSequence(base) { it + it }.first { it.length >= 1L shl 32 } +
+				generateSequence(base) { it + it }.first { it.length >= 1L shl 24 }
+		}
 
 	/** The line every [LINES]th line is, without its line feed. */
 	fun line(number: Int): String = "%06d abcdefghijklmnopqrstuvwx".format(number % LINES)
@@ -42,8 +43,8 @@ class LongTest {
 
 	@Test
 	fun itIsAsLongAsItIs_AndHasTheLinesItHas() {
-		assertEquals(1L shl 33, text.length)
-		assertEquals((1 shl 28) + 1, text.lines)
+		assertEquals((1L shl 32) + (1L shl 24), text.length)
+		assertEquals((1 shl 27) + (1 shl 19) + 1, text.lines)
 		assertNull(text.whole())
 		assertThrows(IllegalStateException::class.java) { text.toString() }
 	}
@@ -156,6 +157,34 @@ class LongTest {
 		assertEquals('#', marked.getOrNull(edge + 5))
 		assertNull(marked.getOrNull(marked.length))
 		assertNull(marked.getOrNull(-1))
+	}
+
+	@Test
+	fun aPatternIsLookedForEitherSideOfWhereAnIntEnds_ForwardsAndBack() {
+		val edges = listOf(1L shl 30, 1L shl 31, 1L shl 32)
+		val places = edges.map { it - 3 } + (text.length - 6)
+		val marked = places.fold(text) { made, at -> made.replaced(at, at + 6, "NEEDLE") }
+		val pattern = Regex("(?<=[a-z0-9 ])(NEED)(LE)(?=\\w|\\z)").toPattern()
+
+		for (place in places) {
+			val found = marked.found(pattern, place - 100_000).first()
+
+			assertEquals(place, found.from)
+			assertEquals(place + 6, found.until)
+			assertEquals("NEEDLE", found.text)
+			assertEquals(listOf("NEED", "LE"), (1..found.groups).map(found::group))
+			assertEquals(place + 4 until place + 6, found.span(2))
+			assertEquals(place, marked.foundLast(pattern, place + 300_000)?.from)
+			assertEquals(place, marked.foundLast(pattern, place + 1)?.from)
+		}
+		assertNull(marked.foundLast(pattern, places[0], places[0] - 3_000_000))
+		assertNull(marked.foundLast(pattern, places[2], places[2] - 3_000_000))
+		assertNull(marked.foundLast(pattern, places[2], places[2] + 1))
+		// From its start to its end, a stretch after another: each where it is, and nothing else.
+		assertEquals(places, marked.found(Regex("NEEDLE").toPattern()).map { it.from }.toList())
+		// What ends after where it is told to look to is not found, though what is after it is seen.
+		assertEquals(emptyList<Long>(), marked.found(pattern, places[1] - 10, places[1] + 5).map { it.from }.toList())
+		assertEquals(listOf(places[1]), marked.found(pattern, places[1] - 10, places[1] + 6).map { it.from }.toList())
 	}
 
 	@Test
