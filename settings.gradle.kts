@@ -42,6 +42,7 @@ include(
 	// The JVM and the machine: nothing here knows of a window.
 	":ffi",
 	":concurrent",
+	":coroutines",
 	":memory",
 	":values",
 	":stored",

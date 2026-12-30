@@ -390,3 +390,90 @@ class ReturnSpacingTest {
 		assertTrue(Ktlint.houseErrors("fun f(): Int {\n\treturn 1\n}").isEmpty())
 	}
 }
+
+class CoroutineRulesTest {
+	@Test
+	fun `an exception of any kind is caught only where a cancellation is thrown on`() {
+		assertEquals(
+			listOf(
+				"catch (Exception) takes being cancelled for a failure: use attempted { } " +
+					"(prime.coroutines), or catch the exceptions meant",
+				"catch (Throwable) takes being cancelled for a failure: use attempted { } " +
+					"(prime.coroutines), or catch the exceptions meant",
+				"runCatching takes being cancelled for a failure: use attempted { } (prime.coroutines)",
+			),
+			Ktlint.houseErrors(
+				"""
+				fun f() {
+					try {
+						g()
+					} catch (failed: java.io.IOException) {
+						h()
+					} catch (failed: Exception) {
+						h()
+					}
+					try {
+						g()
+					} catch (failed: kotlin.Throwable) {
+						h()
+					}
+					runCatching { g() }
+				}
+				""",
+			),
+		)
+	}
+
+	@Test
+	fun `a cancellation caught is thrown again, and where it is said so it is let be`() {
+		assertEquals(
+			listOf("a CancellationException caught is thrown again"),
+			Ktlint.houseErrors(
+				"""
+				fun f() {
+					try {
+						g()
+					} catch (cancelled: CancellationException) {
+						h()
+					}
+					try {
+						g()
+					} catch (cancelled: CancellationException) {
+						h()
+						throw cancelled
+					}
+				}
+
+				@Suppress("ktlint:house:no-broad-catch")
+				fun known() {
+					try {
+						g()
+					} catch (failed: Exception) {
+						h()
+					}
+				}
+				""",
+			),
+		)
+	}
+
+	@Test
+	fun `a timeout is a value, and the threads are the pool's`() {
+		assertEquals(
+			listOf(
+				"withTimeout ends in a cancellation, which reads as being told to stop: use withTimeoutOrNull",
+				"Dispatchers.IO is not the pool's: use Pool.compute, or Pool.waiting for what waits in the system",
+			),
+			Ktlint.houseErrors(
+				"""
+				suspend fun f() {
+					withTimeout(5) { g() }
+					withTimeoutOrNull(5) { g() }
+					withContext(Dispatchers.IO) { g() }
+					withContext(Dispatchers.Main) { g() }
+				}
+				""",
+			),
+		)
+	}
+}

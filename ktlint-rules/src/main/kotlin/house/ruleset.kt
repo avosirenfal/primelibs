@@ -10,7 +10,8 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleSetId
  * The `house` rule set: formatting rules that make "each line a logical unit and each visual block a logical group".
  *
  * Loaded by the ktlint CLI through `META-INF/services` (see the `-R` flag) and by the Gradle `ktlintCheck`/`ktlintFormat`
- * tasks in the root build. Every rule is autocorrectable and configurable from `.editorconfig`.
+ * tasks in the root build. The formatting rules are autocorrectable and configurable from `.editorconfig`; the rules of coroutines.kt only say
+ * what is wrong.
  */
 class HouseRuleSetProvider : RuleSetProviderV3(ID) {
 	override fun getRuleProviders(): Set<RuleProvider> =
@@ -18,6 +19,11 @@ class HouseRuleSetProvider : RuleSetProviderV3(ID) {
 			RuleProvider { LocalDeclarationSpacingRule() },
 			RuleProvider { ReturnSpacingRule() },
 			RuleProvider { BracelessConditionalWrappingRule() },
+			RuleProvider { NoBroadCatchRule() },
+			RuleProvider { NoSwallowedCancellationRule() },
+			RuleProvider { NoRunCatchingRule() },
+			RuleProvider { NoWithTimeoutRule() },
+			RuleProvider { NoGlobalDispatchersRule() },
 		)
 
 	companion object {
