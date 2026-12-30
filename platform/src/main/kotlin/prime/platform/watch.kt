@@ -41,6 +41,7 @@ class FolderWatch private constructor(
 		 * [folder] watched, each burst of changes given to [changed] as the paths changed; null where it is no
 		 * folder, or the platform will not watch it. What [changed] throws ends nothing.
 		 */
+		@Suppress("ktlint:house:no-broad-catch")
 		fun of(folder: Path, changed: (Set<Path>) -> Unit): FolderWatch? {
 			val service =
 				try {
@@ -71,7 +72,8 @@ class FolderWatch private constructor(
 						try {
 							changed(seen)
 						} catch (_: Exception) {
-							// Whoever is told is not what watches.
+							// Whoever is told is not what watches: this is the whole of the thread that does, and
+							// nothing thrown by another's code is to end it.
 						}
 					}
 				} catch (_: ClosedWatchServiceException) {
