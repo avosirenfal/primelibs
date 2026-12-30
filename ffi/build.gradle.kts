@@ -5,3 +5,18 @@
 plugins {
 	id("prime.library")
 }
+
+// The same tests where a binding is a proxy, as it is in a program compiled ahead of time (Library.bind).
+val aheadTest by tasks.registering(Test::class) {
+	description =
+		"The tests, with functions bound as a program compiled ahead of time binds them."
+	group = "verification"
+	testClassesDirs =
+		sourceSets.test
+			.get()
+			.output.classesDirs
+	classpath = sourceSets.test.get().runtimeClasspath
+	systemProperty("prime.ffi.ahead", "true")
+}
+
+tasks.check { dependsOn(aheadTest) }

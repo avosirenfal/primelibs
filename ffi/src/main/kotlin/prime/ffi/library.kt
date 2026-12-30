@@ -5,10 +5,12 @@ import java.lang.foreign.Linker
 import java.lang.foreign.MemoryLayout
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
+import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandleProxies
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import java.lang.invoke.VarHandle
+import java.lang.reflect.Proxy
 
 /** A shared library's symbols, looked up the first time one is asked for: the C library, or one opened by its path. */
 class Library private constructor(
@@ -42,7 +44,7 @@ class Library private constructor(
 			else
 				downcall
 
-		return MethodHandleProxies.asInterfaceInstance(declared, handle)
+		return handle.called(declared)
 	}
 
 	/** The function [symbol], as [T]'s one method declares it: bound now, so a symbol the library lacks is said here. */
@@ -108,6 +110,43 @@ class Library private constructor(
 			upcall(T::class.java, implementation, arena)
 	}
 }
+
+/**
+ * Whether this is a program compiled ahead of time (GraalVM's native image), or one told to bind as if it were
+ * (`-Dprime.ffi.ahead=true`: how what such a program must be built knowing is found, by running this one).
+ */
+private val ahead: Boolean =
+	System.getProperty("org.graalvm.nativeimage.imagecode") == "runtime" ||
+		java.lang.Boolean.getBoolean("prime.ffi.ahead")
+
+/**
+ * This handle as [declared]'s one method. Java makes a class for that as the program runs, which calls the handle
+ * as fast as code written out would; a program compiled ahead of time can make no class, so there it is a proxy,
+ * whose interfaces are known when it is built, and which calls the handle with its arguments in an array.
+ */
+private fun <T : Any> MethodHandle.called(declared: Class<T>): T =
+	if (!ahead)
+		MethodHandleProxies.asInterfaceInstance(declared, this)
+	else
+		declared.cast(
+			Proxy.newProxyInstance(
+				declared.classLoader,
+				arrayOf(declared),
+			) { proxy, method, arguments ->
+				when {
+					method.declaringClass != Any::class.java ->
+						invokeWithArguments(
+							*(
+								arguments
+									?: emptyArray()
+							),
+						)
+					method.name == "equals" -> proxy === arguments[0]
+					method.name == "hashCode" -> System.identityHashCode(proxy)
+					else -> "${declared.simpleName} of $this"
+				}
+			},
+		)
 
 /**
  * The errno each thread's last call of a [KeepsErrno] function left. The JVM may run code between a native call and a
