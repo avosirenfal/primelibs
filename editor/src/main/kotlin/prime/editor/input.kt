@@ -2,6 +2,9 @@ package prime.editor
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.awtEventOrNull
@@ -14,6 +17,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -439,6 +443,83 @@ private fun past(at: Float, length: Float): Float =
 		at < 0f -> (at / 24f).coerceAtLeast(-REACH) - 0.25f
 		at > length -> ((at - length) / 24f).coerceAtMost(REACH) + 0.25f
 		else -> 0f
+	}
+
+/**
+ * What the pointer is aimed at: the character it is over while the primary modifier is held, which is how a place
+ * that leads somewhere is asked for before it is pressed. Kept as what was last heard of the pointer and of the
+ * modifier, since either changes without the other.
+ */
+internal class Aim {
+	private var pointer: Offset? = null
+	private var held = false
+
+	/** The place aimed at, as it was last told: none, where the modifier is not held or the pointer is on no character. */
+	var at: Int? by mutableStateOf(null)
+		private set
+
+	/** The pointer is at [pointer] (nowhere over the text, where null), with the primary modifier [held] or not. */
+	fun pointed(view: View, pointer: Offset?, held: Boolean, tell: ((Int?) -> Unit)?) {
+		this.pointer = pointer
+		keyed(view, held, tell)
+	}
+
+	/** The primary modifier is [held] or not, with the pointer where it was. */
+	fun keyed(view: View, held: Boolean, tell: ((Int?) -> Unit)?) {
+		this.held = held
+
+		val now = pointer?.takeIf { held && tell != null }?.let(view::over)
+
+		if (now != at) {
+			at = now
+			tell?.invoke(now)
+		}
+	}
+}
+
+/** Whether the primary modifier is held once [event] has happened: its own press and release are of itself. */
+private fun primaryAfter(event: KeyEvent): Boolean =
+	when (event.key) {
+		Key.CtrlLeft, Key.CtrlRight ->
+			if (MAC)
+				event.isPrimaryPressed
+			else
+				event.type ==
+					KeyEventType.KeyDown
+		Key.MetaLeft, Key.MetaRight ->
+			if (MAC)
+				event.type == KeyEventType.KeyDown
+			else
+				event.isPrimaryPressed
+		else -> event.isPrimaryPressed
+	}
+
+/**
+ * What the pointer aims at ([Aim]) kept as the pointer moves over [view]'s text and as the primary modifier is
+ * pressed and let go, and [tell] told each time it is another place, or none.
+ */
+internal fun Modifier.aimed(
+	view: View,
+	aim: Aim,
+	tell: () -> ((Int?) -> Unit)?,
+): Modifier =
+	pointerInput(view) {
+		awaitPointerEventScope {
+			while (true) {
+				val event = awaitPointerEvent(PointerEventPass.Main)
+				val change = event.changes.first()
+
+				aim.pointed(
+					view,
+					change.position.takeUnless { event.type == PointerEventType.Exit || change.pressed },
+					event.keyboardModifiers.isPrimaryPressed,
+					tell(),
+				)
+			}
+		}
+	}.onPreviewKeyEvent { event ->
+		aim.keyed(view, primaryAfter(event), tell())
+		false
 	}
 
 /** How long the pointer rests on something before what it has to say is shown. */

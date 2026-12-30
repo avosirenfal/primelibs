@@ -60,6 +60,10 @@ import kotlin.math.roundToInt
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.delay
 import prime.decoration.Decorations
+import prime.decoration.Look
+import prime.decoration.Styled
+import prime.decoration.Underline
+import prime.decoration.decorations
 import prime.text.Change
 import prime.text.Rope
 import prime.text.Selection
@@ -503,7 +507,10 @@ private const val BLINK_MILLIS = 530L
  * A right click puts the caret where it is, unless that is in what is selected, takes the keyboard, and is left
  * for [modifier] to open a menu on. The wheel with Ctrl held is left for whatever zooms. Where there is an
  * [onFollow], a click with Ctrl held (Command, on a Mac) puts the caret there and tells it where: what a text whose
- * places lead somewhere does with it.
+ * places lead somewhere does with it. Which places do is the caller's to say: [onAim] is told the place of the
+ * character the pointer is over while that modifier is held, each time it is another, and null once it is over
+ * none or the modifier is let go; and [link], the stretch the caller then finds to lead somewhere, is drawn
+ * underlined in the accent, with a hand for a pointer over it.
  */
 @Composable
 fun Editor(
@@ -518,9 +525,12 @@ fun Editor(
 	enabled: Boolean = true,
 	onKey: (KeyEvent) -> Boolean = { false },
 	onFollow: ((offset: Int) -> Unit)? = null,
+	onAim: ((offset: Int?) -> Unit)? = null,
+	link: IntRange? = null,
 	fit: Boolean = false,
 ) {
 	val following by rememberUpdatedState(onFollow)
+	val aiming by rememberUpdatedState(onAim)
 	val palette = LocalPalette.current
 	val density = LocalDensity.current
 	val resolver = LocalFontFamilyResolver.current
@@ -547,6 +557,29 @@ fun Editor(
 	val editing = remember(controller) { Editing(text, session, controller) }
 	val view = editing.view
 	val keys = remember(editing) { Keys(editing) }
+	val aim = remember(view) { Aim() }
+
+	// The caller's decorations, and over them the stretch that leads somewhere, as a link is written.
+	val drawn =
+		remember(decorations, link, palette.accentText) {
+			decorations +
+				decorations(
+					styled =
+						listOfNotNull(
+							link?.let {
+								Styled(
+									it.first,
+									it.last + 1,
+									Look(
+										color = palette.accentText,
+										underline = Underline(color = palette.accentText),
+									),
+								)
+							},
+						),
+				)
+		}
+
 	val requester = remember { FocusRequester() }
 	// How tall the text was last found to be, where the editor is as tall as its text.
 	val fitted = remember(view) { Fitted() }
@@ -656,8 +689,13 @@ fun Editor(
 			).then(
 				if (enabled)
 					Modifier
-						.pointerHoverIcon(PointerIcon.Text)
-						.rested(view)
+						.pointerHoverIcon(
+							if (link != null && aim.at?.let { it in link } == true)
+								PointerIcon.Hand
+							else
+								PointerIcon.Text,
+						).rested(view)
+						.aimed(view, aim) { aiming }
 						.pointed(editing, { following }) { requester.requestFocus() }
 						.onFocusChanged {
 							focused = it.isFocused
@@ -693,7 +731,7 @@ fun Editor(
 		view.snug = fit
 		view.room(setting, options, marked, width.toFloat(), room.toFloat())
 		editing.multiple = options.multiple
-		editing.given(text, session, decorations)
+		editing.given(text, session, drawn)
 
 		// As tall as the text is found to be, now that it is the caller's: the room is that, where it was not.
 		val height =

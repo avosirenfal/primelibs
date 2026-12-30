@@ -60,6 +60,13 @@ internal class Stage(
 	var onto by mutableStateOf(onto)
 	var size by mutableStateOf(size)
 
+	/** The stretch the caller says leads somewhere: none, unless a test says. */
+	var link by mutableStateOf<IntRange?>(null)
+
+	/** Each place the editor said the pointer aimed at, and each place it said was followed. */
+	val aims = ArrayList<Int?>()
+	val follows = ArrayList<Int>()
+
 	val controller = EditorController()
 
 	/** The keys the caller takes for itself: none, unless a test says. */
@@ -85,6 +92,9 @@ internal class Stage(
 					options = options,
 					style = style,
 					onKey = { onKey(it) },
+					onFollow = { follows += it },
+					onAim = { aims += it },
+					link = link,
 				)
 			}
 		}

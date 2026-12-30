@@ -1050,6 +1050,26 @@ internal class View(
 		return null
 	}
 
+	/** The place of the character drawn under [pointer]: none, where it is on none (past a row's end, beside the text). */
+	fun over(pointer: Offset): Int? {
+		val frame = frame()
+		val x = pointer.x - frame.origin
+
+		if (pointer.x < frame.gutter || barred(pointer))
+			return null
+
+		return frame.shown.firstNotNullOfOrNull { shown ->
+			val within = Offset(x - shown.left, pointer.y - shown.top)
+
+			if (within.y < 0f || within.y >= shown.block.laid.height || within.x < 0f)
+				null
+			else
+				shown.block.laid
+					.under(within.x, floor(within.y / line).toInt())
+					?.let { shown.block.from + it }
+		}
+	}
+
 	/** Whether [pointer] is on a bar. */
 	fun barred(pointer: Offset): Boolean =
 		(tall && pointer.x >= width - insets.bar) || (wide && pointer.y >= height - insets.bar)
