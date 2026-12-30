@@ -21,6 +21,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -119,6 +121,13 @@ class Lanes<K : Any>(
 	private val count = AtomicInteger()
 	private val shown = MutableStateFlow<Map<K, Silent>>(emptyMap())
 	private val changed = Semaphore(0)
+
+	/**
+	 * The workings-out of [standing], numbered: the last begun, and the last told. One begun after something happened
+	 * knows of it, so whoever waits for that one to be told is told of what happened.
+	 */
+	private val begun = AtomicLong()
+	private val told = MutableStateFlow(0L)
 	private val closed = AtomicBoolean(false)
 
 	/** What is silent, and what is held up at each. Written by [teller] alone. */
@@ -140,10 +149,13 @@ class Lanes<K : Any>(
 			val tick = (patience / 4).inWholeNanoseconds.coerceAtLeast(1_000_000)
 
 			while (!closed.get()) {
-				val told = silent().also { shown.value = it }
+				val number = begun.incrementAndGet()
+				val said = silent().also { shown.value = it }
+
+				told.value = number
 
 				try {
-					if (told.isEmpty() && count.get() == 0)
+					if (said.isEmpty() && count.get() == 0)
 						changed.acquire()
 					else
 						changed.tryAcquire(tick, TimeUnit.NANOSECONDS)
@@ -217,15 +229,27 @@ class Lanes<K : Any>(
 		return when (came) {
 			null -> {
 				answer.cancel()
-				changed.release()
+				said()
 				if (call.begun)
-					Reached.Unanswered(key, silent()[key] ?: Silent(1, call.quiet(clock())))
+					Reached.Unanswered(key, shown.value[key] ?: Silent(1, call.quiet(clock())))
 				else
-					Reached.Crowded(silent())
+					Reached.Crowded(shown.value)
 			}
 			is Came.Back -> Reached.Answered(came.value)
 			is Came.Threw -> throw foreign(came.thrown)
 		}
+	}
+
+	/**
+	 * Waits until [standing] has been worked out afresh from how things are now: by a working-out begun from here
+	 * on, since one under way may have looked already. So whoever is answered that something is silent finds it in
+	 * [standing], or finds that it has answered since; never a [standing] that has yet to hear of it.
+	 */
+	private suspend fun said() {
+		val next = begun.get() + 1
+
+		changed.release()
+		told.first { it >= next || closed.get() }
 	}
 
 	/** What [answer] came to; or null once [call] is silent, or cannot begin for every thread being held by what is. */
@@ -276,6 +300,8 @@ class Lanes<K : Any>(
 	override fun close() {
 		closed.set(true)
 		teller.interrupt()
+		// Nobody is left waiting to be told by a teller that has gone.
+		told.update { it + 1 }
 		scope.cancel()
 	}
 }

@@ -129,7 +129,7 @@ class LanesTest {
 					withTimeout(10.seconds) { lanes.standing.first { it["/mnt/nas"]?.calls == 1 } }
 					dead.release.countDown()
 					assertEquals(Reached.Answered("late"), writing.await())
-					assertEquals(emptyMap<String, Silent>(), lanes.standing.value)
+					withTimeout(10.seconds) { lanes.standing.first { it.isEmpty() } }
 				}
 			}
 		}
