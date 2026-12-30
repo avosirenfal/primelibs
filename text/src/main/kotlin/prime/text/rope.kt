@@ -435,6 +435,16 @@ class Rope private constructor(
 	/** The character at [index], counted as a string counts: for a place found in one. */
 	operator fun get(index: Int): Char = get(index.toLong())
 
+	/**
+	 * What is from [from] to [until], as a text of its own: made of what this is made of, and so of any length,
+	 * where [slice] copies what it gives and gives no more than a string holds.
+	 */
+	fun part(from: Long, until: Long): Rope =
+		when {
+			from == 0L && until == length -> this
+			else -> replaced(until, length, "").replaced(0L, from, "")
+		}
+
 	/** The character at [index]: none, where that is outside the text. */
 	fun getOrNull(index: Long): Char? =
 		if (index in 0 until length)
@@ -449,9 +459,8 @@ class Rope private constructor(
 	 */
 	fun chars(from: Long = 0, until: Long = length): CharSequence {
 		require(from in 0..until && until <= length) { "$from..$until is not within $length" }
-		require(until - from <= Int.MAX_VALUE) {
-			"${until - from} code units are more than are read at once"
-		}
+		if (until - from > Int.MAX_VALUE)
+			throw Overlong(until - from)
 
 		return Window(this, from, (until - from).toInt())
 	}
@@ -459,9 +468,8 @@ class Rope private constructor(
 	/** What is from [from] to [until], as a string: no more than a string holds. */
 	fun slice(from: Long, until: Long): String {
 		require(from in 0..until && until <= length) { "$from..$until is not within $length" }
-		require(until - from <= Int.MAX_VALUE) {
-			"${until - from} code units are more than a string holds"
-		}
+		if (until - from > Int.MAX_VALUE)
+			throw Overlong(until - from)
 
 		return StringBuilder((until - from).toInt()).also { put(root, it, from, until) }.toString()
 	}
@@ -676,7 +684,7 @@ class Rope private constructor(
 	 * at a time ([chars], [slice]).
 	 */
 	override fun toString(): String =
-		whole() ?: throw IllegalStateException("a text of $length code units is more than a string holds")
+		whole() ?: throw Overlong(length)
 
 	companion object {
 		private const val SAMPLED = 32L
@@ -716,6 +724,15 @@ class Rope private constructor(
 		}
 	}
 }
+
+/**
+ * That [length] code units of a text were asked for as one string, or to be read as one `CharSequence`, and those
+ * hold no more than `Int.MAX_VALUE`: what [Rope.slice], [Rope.chars] and [Rope.toString] say of a stretch too long
+ * for them. Whoever may be asked for so much says so to whoever asked, and nothing is cut short.
+ */
+class Overlong(
+	val length: Long,
+) : IllegalArgumentException("$length code units are more than a string holds")
 
 /** How much of a text is read at a time by what looks along it for a character ([firstFrom], [lastBefore]). */
 const val ALONG: Long = 1L shl 16

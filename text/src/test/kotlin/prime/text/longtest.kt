@@ -46,7 +46,7 @@ class LongTest {
 		assertEquals((1L shl 32) + (1L shl 24), text.length)
 		assertEquals((1 shl 27) + (1 shl 19) + 1, text.lines)
 		assertNull(text.whole())
-		assertThrows(IllegalStateException::class.java) { text.toString() }
+		assertThrows(Overlong::class.java) { text.toString() }
 	}
 
 	@Test
@@ -154,6 +154,9 @@ class LongTest {
 		assertEquals(edge - 200_000, marked.lastBefore(edge + 5) { it == '#' })
 		assertEquals(edge + 5, marked.lastBefore(edge + 100_000) { it == '#' })
 		assertNull(marked.lastBefore(edge + 5, edge - 199_999) { it == '#' })
+		assertEquals(marked.slice(edge - 10, edge + 10), marked.part(edge - 10, edge + 10).toString())
+		assertEquals(edge + 10, marked.part(5, edge + 15).length)
+		assertEquals(marked, marked.part(0, edge) + marked.part(edge, marked.length))
 		assertEquals('#', marked.getOrNull(edge + 5))
 		assertNull(marked.getOrNull(marked.length))
 		assertNull(marked.getOrNull(-1))
