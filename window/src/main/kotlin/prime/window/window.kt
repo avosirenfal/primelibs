@@ -150,6 +150,8 @@ import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_RESIZABLE
 import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_TRANSPARENT
 import org.lwjgl.sdl.SDL_Event
 import org.lwjgl.system.MemoryStack
+import prime.coroutines.attempted
+import prime.coroutines.or
 import prime.macos.Dock
 import prime.macos.Panel
 import prime.values.Handle
@@ -505,12 +507,14 @@ class NativeWindow internal constructor(
 	 * A panel made for a window [size] across, and SDL's window of it; null where either could not be made, the panel
 	 * closed again. SDL draws in a window it is given and hears its events, and leaves closing it to its maker.
 	 */
+	@Suppress("ktlint:house:no-broad-catch")
 	private fun panelled(
 		title: String,
 		size: DpSize,
 		gpu: Boolean,
 		clear: Boolean,
 	): Pair<Long, Panel>? {
+		// Whatever keeps a panel from being made, a library that could not be loaded among it: a window instead.
 		val panel =
 			try {
 				Panel.make(size.width.value.toDouble(), size.height.value.toDouble())
@@ -681,12 +685,14 @@ class NativeWindow internal constructor(
 	 * drawing nothing more and taking no more events, for whoever opened it to close. What its telling throws is the
 	 * application's.
 	 */
+	@Suppress("ktlint:house:no-broad-catch")
 	internal fun fail(failure: Throwable) {
 		// A coroutine of the content's that fails on another thread fails the window here, on its own.
 		if (!Ui.isCurrent)
 			return Ui.dispatch(EmptyCoroutineContext) { fail(failure) }
 		life = life.failing() ?: return
 		wantsFrame = false
+		// On the windows' thread, whose loop nothing may be thrown into: whatever the telling throws, an error too.
 		try {
 			onFailure(failure)
 		} catch (untold: Throwable) {
@@ -819,7 +825,7 @@ class NativeWindow internal constructor(
 		wantsFrame = false
 
 		val drew =
-			try {
+			attempted {
 				// Composed and laid out first, and drawn only where that left something to draw: a frame is asked for
 				// as state is written while the last was composed (what an effect remembers of it, a field's text),
 				// which nothing shown reads, and drawing the whole window again for it drew what was there already.
@@ -836,7 +842,7 @@ class NativeWindow internal constructor(
 						canvas.clear(0)
 						scene.draw(canvas.asComposeCanvas())
 					}.also { check() }
-			} catch (error: RuntimeException) {
+			}.or { error ->
 				// Said with what it was laying out, for a fault of Compose's own to be found; then failed as before.
 				System.err.println(frameReport(error, title, rootsOf(owners)))
 				throw error
@@ -1172,6 +1178,8 @@ class NativeWindow internal constructor(
 		SDL_SetCursor(app.cursor(systemCursorOf(type)))
 	}
 
+	// Whatever one closing throws, an error among it, the rest are still closed, and SDL's window destroyed.
+	@Suppress("ktlint:house:no-broad-catch")
 	internal fun close() {
 		life = life.closing() ?: return
 

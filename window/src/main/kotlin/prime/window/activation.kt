@@ -27,6 +27,7 @@ private const val WAIT_MILLIS = 500L
  * no window open, or the platform is not Wayland, or its compositor has no xdg-activation), or did not in time.
  * Asked for from any thread, for each start: a token is used once.
  */
+@Suppress("ktlint:house:no-swallowed-cancellation")
 fun activationToken(appId: String?): String? {
 	val app = Application.current ?: return null
 	// Asked for on the windows' thread, where the window it is asked from is surely still open; answered on another.
@@ -38,6 +39,7 @@ fun activationToken(appId: String?): String? {
 		Log.say { "activation: no token in ${WAIT_MILLIS}ms" }
 		null
 	} catch (gone: CancellationException) {
+		// The token's future cancelled, and no coroutine: nothing here was told to stop, and there is no token.
 		null
 	} catch (failed: ExecutionException) {
 		null

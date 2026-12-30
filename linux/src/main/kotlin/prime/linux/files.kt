@@ -101,6 +101,22 @@ internal fun interface Statx {
 	): Int
 }
 
+internal fun interface Renameat2 {
+	@KeepsErrno
+	operator fun invoke(
+		fromDir: Int,
+		from: MemorySegment,
+		toDir: Int,
+		to: MemorySegment,
+		flags: Int,
+	): Int
+}
+
+internal fun interface Unlinkat {
+	@KeepsErrno
+	operator fun invoke(dir: Int, path: MemorySegment, flags: Int): Int
+}
+
 internal fun interface Getuid {
 	operator fun invoke(): Int
 }
@@ -110,6 +126,68 @@ private val closeCall: Close = Libc.bind("close")
 private val getdentsCall: Getdents64 = Libc.bind("getdents64")
 private val statxCall: Statx = Libc.bind("statx")
 private val getuidCall: Getuid = Libc.bind("getuid")
+private val renameCall: Renameat2 = Libc.bind("renameat2")
+private val unlinkCall: Unlinkat = Libc.bind("unlinkat")
+
+/** How `renameat2(2)` treats what is already at the name moved to. */
+@JvmInline
+value class RenameFlags(
+	val bits: Int,
+) {
+	companion object {
+		/** Whatever is there is replaced, as `rename(2)` does. */
+		val REPLACE = RenameFlags(0)
+
+		/**
+		 * `RENAME_NOREPLACE`: refused (EEXIST) where something is there, decided by the kernel as it moves, so that
+		 * nothing made there between a look and the move is written over. A file system that cannot says EINVAL.
+		 */
+		val NO_REPLACE = RenameFlags(1)
+
+		/** `RENAME_EXCHANGE`: the two change places, both of which must exist. */
+		val EXCHANGE = RenameFlags(2)
+	}
+}
+
+/** `renameat2(2)`: [from] in [fromDir] moved to [to] in [toDir], within one file system (EXDEV across two). */
+fun rename(
+	fromDir: Fd,
+	from: String,
+	toDir: Fd,
+	to: String,
+	flags: RenameFlags = RenameFlags.REPLACE,
+): Sys<Unit> =
+	Arena.ofConfined().use { arena ->
+		val result =
+			renameCall(
+				fromDir.number,
+				arena.allocateFrom(from),
+				toDir.number,
+				arena.allocateFrom(to),
+				flags.bits,
+			)
+
+		CallState.outcome("renameat2", result.toLong()) { }
+	}
+
+/** `AT_REMOVEDIR`: what [unlink] removes is a directory, which must be empty. */
+private const val AT_REMOVEDIR = 0x200
+
+/**
+ * `unlinkat(2)`: the entry [path] (a C string) of [dir] removed: a directory, which must be empty, where
+ * [directory]; anything else where not. Relative to a directory that is open, it is the entry of that directory
+ * and no other, whatever is done meanwhile to the names that led there.
+ */
+fun unlink(dir: Fd, path: MemorySegment, directory: Boolean): Sys<Unit> {
+	val result =
+		unlinkCall(dir.number, path, if (directory) AT_REMOVEDIR else 0)
+
+	return CallState.outcome("unlinkat", result.toLong()) { }
+}
+
+/** `unlinkat(2)` of a path given as text. */
+fun unlink(dir: Fd, path: String, directory: Boolean): Sys<Unit> =
+	Arena.ofConfined().use { arena -> unlink(dir, arena.allocateFrom(path), directory) }
 
 /** `openat(2)`: [path], a NUL-terminated C string, relative to [dir]. */
 fun openat(dir: Fd, path: MemorySegment, flags: OpenFlags): Sys<Fd> {
@@ -145,10 +223,10 @@ inline fun <T> withOpened(
 	}
 
 /** The `struct statx` statx(2) fills: 256 bytes, whatever the kernel. */
-private const val STATX_SIZE = 256L
+internal const val STATX_SIZE = 256L
 
 /** `STATX_BASIC_STATS | STATX_BTIME | STATX_MNT_ID`: what [Stat] holds. */
-private const val STATX_MASK = 0x7FF or 0x800 or 0x1000
+internal const val STATX_MASK = 0x7FF or 0x800 or 0x1000
 
 /** `STATX_BTIME`, in the mask the kernel gives back: the birth time is there. */
 private const val STATX_BTIME = 0x800
@@ -165,28 +243,31 @@ fun statx(
 	val result =
 		statxCall(dir.number, path, flags.bits, STATX_MASK, scratch)
 
-	return CallState.outcome("statx", result.toLong()) {
-		val mode = scratch.get(JAVA_SHORT, 28).toInt() and 0xFFFF
+	return CallState.outcome("statx", result.toLong()) { statOf(scratch) }
+}
 
-		Stat(
-			kind = FileKind.ofMode(mode),
-			permissions = mode and 0xFFF,
-			dev = Dev(scratch.get(JAVA_INT, 136), scratch.get(JAVA_INT, 140)),
-			ino = scratch.get(JAVA_LONG, 32),
-			size = scratch.get(JAVA_LONG, 40),
-			modified =
-				Instant.ofEpochSecond(
-					scratch.get(JAVA_LONG, 112),
-					scratch.get(JAVA_INT, 120).toLong(),
-				),
-			links = scratch.get(JAVA_INT, 16),
-			mountId = scratch.get(JAVA_LONG, 144),
-			born =
-				Instant
-					.ofEpochSecond(scratch.get(JAVA_LONG, 80), scratch.get(JAVA_INT, 88).toLong())
-					.takeIf { scratch.get(JAVA_INT, 0) and STATX_BTIME != 0 },
-		)
-	}
+/** The [Stat] a `struct statx` the kernel filled at the start of [scratch] holds. */
+internal fun statOf(scratch: MemorySegment): Stat {
+	val mode = scratch.get(JAVA_SHORT, 28).toInt() and 0xFFFF
+
+	return Stat(
+		kind = FileKind.ofMode(mode),
+		permissions = mode and 0xFFF,
+		dev = Dev(scratch.get(JAVA_INT, 136), scratch.get(JAVA_INT, 140)),
+		ino = scratch.get(JAVA_LONG, 32),
+		size = scratch.get(JAVA_LONG, 40),
+		modified =
+			Instant.ofEpochSecond(
+				scratch.get(JAVA_LONG, 112),
+				scratch.get(JAVA_INT, 120).toLong(),
+			),
+		links = scratch.get(JAVA_INT, 16),
+		mountId = scratch.get(JAVA_LONG, 144),
+		born =
+			Instant
+				.ofEpochSecond(scratch.get(JAVA_LONG, 80), scratch.get(JAVA_INT, 88).toLong())
+				.takeIf { scratch.get(JAVA_INT, 0) and STATX_BTIME != 0 },
+	)
 }
 
 /** `statx(2)` of a path given as text. */

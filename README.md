@@ -33,7 +33,7 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 | --- | --- | --- |
 | `linux` | Linux system calls through FFM: file descriptors, epoll, inotify, mounts, errno by name. | `ffi`, `platform` |
 | `macos` | Objective-C and Core Foundation through FFM, methods as values; FSEvents, mounts, bundles, the Dock, global hot keys, floating panels, drags, Full Disk Access. | `ffi`, `platform` |
-| `dbus` | A D-Bus client: the wire format, a connection, calls (one the user may be asked to authorise said to be), signals and exported objects, and the standard interfaces a service with many objects is read through (`ObjectManager`, `Properties`). | `concurrent` |
+| `dbus` | A D-Bus client: the wire format, a connection, calls (one the user may be asked to authorise said to be), signals and exported objects, and the standard interfaces a service with many objects is read through (`ObjectManager`, `Properties`). | `concurrent`, `coroutines` |
 | `ebpf` | eBPF programs written in a Kotlin DSL: typed maps and kernel structures, emitted as C and checked against the running kernel's BTF. | |
 | `ebpf-loader` | Loads what `ebpf` emits and reads its ring buffers. | `ebpf`, `linux` |
 
@@ -41,20 +41,20 @@ Listed from what stands on nothing to what stands on most. "Stands on" names onl
 
 | Library | What it is | Stands on |
 | --- | --- | --- |
-| `window` | Compose in SDL3 windows through LWJGL: GPU-drawn (OpenGL, with a CPU fallback), native on Wayland (fractional scale, layer-shell overlays, the Wayland clipboard and drags), X11 and macOS; file, folder and save dialogs (the XDG portal on Linux, the system's own elsewhere); "draw over other applications" windows (`WindowRole.Overlay`). | `concurrent`, `ffi`, `macos`, `values` |
-| `appearance` | Whether the desktop is light or dark, followed as the user changes it: the XDG portal on Linux, AppKit on macOS. | `dbus`, `macos`, `platform` |
-| `gpu` | Whatever a program draws with OpenGL, shown in a Compose window: a context of the program's own on its own thread (`Gpu`), a drawing that is plain LWJGL calls into what it is given (`GpuDrawing<Look>`, `GpuTarget`), and `GpuView`, which shows the drawing's picture of a look and draws it again when the look or the size changes. | `values` |
+| `window` | Compose in SDL3 windows through LWJGL: GPU-drawn (OpenGL, with a CPU fallback), native on Wayland (fractional scale, layer-shell overlays, the Wayland clipboard and drags), X11 and macOS; file, folder and save dialogs (the XDG portal on Linux, the system's own elsewhere); "draw over other applications" windows (`WindowRole.Overlay`). | `concurrent`, `coroutines`, `ffi`, `macos`, `values` |
+| `appearance` | Whether the desktop is light or dark, followed as the user changes it: the XDG portal on Linux, AppKit on macOS. | `dbus`, `macos`, `platform`, `coroutines` |
+| `gpu` | Whatever a program draws with OpenGL, shown in a Compose window: a context of the program's own on its own thread (`Gpu`), a drawing that is plain LWJGL calls into what it is given (`GpuDrawing<Look>`, `GpuTarget`), and `GpuView`, which shows the drawing's picture of a look and draws it again when the look or the size changes. | `values`, `coroutines` |
 
 ### What is drawn in a window
 
 | Library | What it is | Stands on |
 | --- | --- | --- |
-| `ui` | The component library: theme, palette and type; buttons, fields, switches, sliders, selects and combo boxes; lists, tables and reorderable rows; menus and context menus; dialogs and modals; scroll areas; split panes, navigation frames, result lists, hover cards, ANSI-coloured text; a colour chooser (`ColourChooser`: a square, a strip, the numbers of whichever model, and an opacity where the colour has one); the palette's colours by name (`PaletteColour`), read and written as text, for a program whose user makes its themes; and `Changer`, the one way a part of a window changes what it shows. | `window`, `values`, `colour`, `platform`, `ffi` |
+| `ui` | The component library: theme, palette and type; buttons, fields, switches, sliders, selects and combo boxes; lists, tables and reorderable rows; menus and context menus; dialogs and modals; scroll areas; split panes, navigation frames, result lists, hover cards, ANSI-coloured text; a colour chooser (`ColourChooser`: a square, a strip, the numbers of whichever model, and an opacity where the colour has one); the palette's colours by name (`PaletteColour`), read and written as text, for a program whose user makes its themes; and `Changer`, the one way a part of a window changes what it shows. | `window`, `values`, `colour`, `platform`, `ffi`, `coroutines` |
 | `keys` | Chords and what they are bound to, rebinding, and how a window hears its keys (`HearingKeys`), from the moment it opens. | `platform`, `values` |
 | `settings` | A preferences window: pages, a bindings page that rebinds keys, look and scroll settings, and the preferences file every window shares. | `ui`, `keys`, `appearance`, `stored`, `platform` |
-| `text` | A text of any length as a value (a rope), its changes, what is selected in it (one range, or several: `Selections`), and where its words and characters begin. | `values` |
+| `text` | A text of any length as a value (a rope), its changes, what is selected in it (one range, or several: `Selections`), and where its words and characters begin. | `values`, `coroutines` |
 | `decoration` | What is drawn onto a text: colours, notes, hints, marks beside lines. | `text` |
-| `syntax` | Highlighting off the drawing thread; a Kotlin lexer. | `text`, `decoration` |
+| `syntax` | Highlighting off the drawing thread; a Kotlin lexer. | `text`, `decoration`, `coroutines` |
 | `editor` | A text editor component: wrapped, decorated, any length; with one caret or several, and a controller a program edits, selects and scrolls it by. | `ui`, `text`, `decoration`, `platform` |
 | `viewport` | Where something on a canvas is looked at from, as a value (`Viewport`), and `ViewportArea`: an area panned by a drag and zoomed by the wheel, which anything can be drawn in. | `ui`, `keys` |
 | `treeview` | A forest drawn on a canvas, laid out across or down, picked, selected and walked by keyboard. | `ui`, `keys`, `viewport` |

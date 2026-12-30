@@ -16,6 +16,8 @@ dependencies {
 	api(libs.kotlinx.coroutines.core)
 	// What is said of a context: it is the same thing for as long as a window has it.
 	api(project(":values"))
+	// The threads a picture is made on, which are the process's one pool's, and what a drawing threw made a value.
+	implementation(project(":coroutines"))
 
 	// Compose's own test harness: the view composed headless around a context that really draws.
 	@OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)

@@ -4,10 +4,10 @@ import java.io.InputStreamReader
 import java.nio.charset.Charset
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import prime.coroutines.Pool
 
 /*
  * A file read into a rope a piece at a time, each piece told as it arrives: so a long file is shown, and gone to a
@@ -69,4 +69,4 @@ fun read(
 			}
 			emit(Reading(text, done = true))
 		}
-	}.flowOn(Dispatchers.IO)
+	}.flowOn(Pool.machine.waiting)

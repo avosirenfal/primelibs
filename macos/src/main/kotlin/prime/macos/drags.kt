@@ -75,6 +75,7 @@ object FileDrags {
 				Arena.global(),
 			)
 
+		@Suppress("ktlint:house:no-broad-catch")
 		val ended =
 			Library.upcall<SessionEnded>(
 				SessionEnded { _, _, _, _, operation ->

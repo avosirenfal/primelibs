@@ -193,6 +193,7 @@ class EventStream private constructor(
 		fun currentEventId(): Long = currentId()
 
 		/** What a stream's callback is given, copied out as it is given, to [seen]; what that throws, to [failed]. */
+		@Suppress("ktlint:house:no-broad-catch")
 		private fun callback(seen: (List<FsEvent>) -> Unit, failed: (Throwable) -> Unit) =
 			StreamCallback { _, _, count, paths, flags, ids ->
 				// Nothing may be thrown back into the stream's thread: it would end the process.

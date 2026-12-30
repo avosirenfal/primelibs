@@ -27,6 +27,8 @@ import org.lwjgl.sdl.SDLVideo.SDL_GL_SetAttribute
 import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_HIDDEN
 import org.lwjgl.sdl.SDLVideo.SDL_WINDOW_OPENGL
 import org.lwjgl.system.MemoryStack
+import prime.coroutines.attempted
+import prime.coroutines.or
 import prime.values.Handle
 
 /*
@@ -259,13 +261,13 @@ sealed interface Gpu<in L> : AutoCloseable {
 			val started =
 				thread.submit(
 					Callable {
-						try {
+						attempted {
 							check(SDL_GL_MakeCurrent(window, context)) {
 								sdlSays("the OpenGL context could not be made current")
 							}
 							check(GL.createCapabilities().OpenGL33) { "OpenGL here is older than 3.3" }
 							Studio(make(), samples)
-						} catch (unusable: RuntimeException) {
+						}.or { unusable ->
 							dropped(window, context)
 							throw unusable
 						}

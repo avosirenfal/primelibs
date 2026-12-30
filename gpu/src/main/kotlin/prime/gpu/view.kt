@@ -19,14 +19,15 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import prime.coroutines.Pool
+import prime.coroutines.attempted
+import prime.coroutines.or
 
 /*
  * What a program draws with the GPU, in a window of Compose's: a part of the window as large as it is laid out,
@@ -123,17 +124,13 @@ fun <L> GpuView(
 					.collect { asked ->
 						if (asked.size.width > 0 && asked.size.height > 0)
 							shown =
-								try {
+								attempted {
 									val frame = gpu.render(asked.look, asked.size.width, asked.size.height)
-									val image = withContext(Dispatchers.Default) { frame.image() }
+									val image = withContext(Pool.machine.compute) { frame.image() }
 
 									told(asked.look, frame)
 									Shown.Picture(image)
-								} catch (cancelled: CancellationException) {
-									throw cancelled
-								} catch (failed: RuntimeException) {
-									Shown.Failed(failed.message ?: failed.toString())
-								}
+								}.or { failed -> Shown.Failed(failed.message ?: failed.toString()) }
 					}
 		}
 	}

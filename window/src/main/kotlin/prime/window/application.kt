@@ -214,7 +214,9 @@ internal class Application(
 	}
 
 	/** [work] done with [window], and what it throws the window's own failure ([NativeWindow.fail]). */
+	@Suppress("ktlint:house:no-broad-catch")
 	private inline fun guarded(window: NativeWindow, work: (NativeWindow) -> Unit) {
+		// On the windows' thread, whose loop nothing may be thrown into: whatever it is, an error too, fails the window.
 		try {
 			work(window)
 		} catch (failed: Throwable) {
@@ -222,6 +224,9 @@ internal class Application(
 		}
 	}
 
+	// The windows' loop: whatever ends it, an error among it, the windows are still closed and SDL let go of, and it
+	// is thrown once they are.
+	@Suppress("ktlint:house:no-broad-catch")
 	fun run(content: @Composable ApplicationScope.() -> Unit) {
 		val scope =
 			object : ApplicationScope {
@@ -410,6 +415,7 @@ private fun CompositionLocalApplication(
  * turned out so is [NativeWindow.backdrop], which the content reads ([LocalNativeWindow]) before it leaves anything
  * unpainted.
  */
+@Suppress("ktlint:house:no-broad-catch")
 @Composable
 fun Window(
 	onCloseRequest: () -> Unit,
@@ -433,10 +439,10 @@ fun Window(
 	val scrolling = LocalScrollDirection.current
 
 	// Made here, in the composition of windows, but never failing it: a window that cannot be made, or whose content
-	// cannot be composed for the first time, is one window's failure.
+	// cannot be composed for the first time, is one window's failure, whatever was thrown, an error among it.
 	val made =
 		remember {
-			runCatching {
+			try {
 				val window =
 					NativeWindow(app, title, size, decorated, at, activation, resizable, role, backdrop)
 
@@ -456,7 +462,9 @@ fun Window(
 					throw failure
 				}
 
-				window
+				Result.success(window)
+			} catch (failure: Throwable) {
+				Result.failure(failure)
 			}
 		}
 

@@ -3,6 +3,8 @@ package prime.window
 import java.net.URI
 import java.nio.file.Path
 import kotlin.coroutines.EmptyCoroutineContext
+import prime.coroutines.attempted
+import prime.coroutines.or
 import prime.macos.FileDrags
 
 /**
@@ -42,6 +44,6 @@ internal object CocoaDrags : NativeDrags {
 			?.decodeToString()
 			?.lines()
 			?.filter { it.isNotBlank() && !it.startsWith("#") }
-			?.mapNotNull { runCatching { Path.of(URI(it.trim())) }.getOrNull() }
+			?.mapNotNull { attempted { Path.of(URI(it.trim())) }.or { null } }
 			.orEmpty()
 }

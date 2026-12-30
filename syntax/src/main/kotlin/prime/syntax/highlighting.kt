@@ -7,7 +7,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -17,6 +16,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
+import prime.coroutines.Pool
 import prime.decoration.Decorations
 import prime.text.Rope
 
@@ -37,7 +37,7 @@ private val PACE = 10.milliseconds
  * as far as it is read after a moment ([PACE]), then further at that pace, and last read whole. A newer text stops the
  * reading of an older one, which then is told no further, and is read from what was read of that one
  * ([Highlighted.continued]): so texts that arrive faster than they are read cost one reading between them. What is
- * told and not yet taken is dropped for what is told next. It reads on a thread of its own ([Dispatchers.Default]),
+ * told and not yet taken is dropped for what is told next. It reads on a thread of its own ([Pool.compute]),
  * whoever collects it.
  *
  * A reading is stopped between one slice of lines and the next, so a line of many megabytes is read to its end
@@ -70,7 +70,7 @@ fun <S : Any> highlighting(
 				told = TimeSource.Monotonic.markNow()
 			},
 		)
-	}.conflate().flowOn(Dispatchers.Default)
+	}.conflate().flowOn(Pool.machine.compute)
 
 /**
  * The decorations of [text] as [lexer] reads it, in the colours of [theme]: none at first, then those of the text

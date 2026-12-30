@@ -29,6 +29,7 @@ value class Errno(
 		val EFAULT = Errno(14)
 		val EBUSY = Errno(16)
 		val EEXIST = Errno(17)
+		val EXDEV = Errno(18)
 		val ENOTDIR = Errno(20)
 		val EISDIR = Errno(21)
 		val EINVAL = Errno(22)
@@ -39,6 +40,7 @@ value class Errno(
 		val ELOOP = Errno(40)
 		val EOPNOTSUPP = Errno(95)
 		val ESTALE = Errno(116)
+		val ENOTEMPTY = Errno(39)
 		val ENOTSUPP = Errno(524)
 
 		private val NAMES =
@@ -54,6 +56,7 @@ value class Errno(
 				14 to "EFAULT",
 				16 to "EBUSY",
 				17 to "EEXIST",
+				18 to "EXDEV",
 				20 to "ENOTDIR",
 				21 to "EISDIR",
 				22 to "EINVAL",
@@ -61,6 +64,7 @@ value class Errno(
 				28 to "ENOSPC",
 				36 to "ENAMETOOLONG",
 				38 to "ENOSYS",
+				39 to "ENOTEMPTY",
 				40 to "ELOOP",
 				95 to "EOPNOTSUPP",
 				116 to "ESTALE",

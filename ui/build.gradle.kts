@@ -20,6 +20,8 @@ dependencies {
 	implementation(project(":platform"))
 	// Native functions as typed Kotlin functions: libX11's.
 	implementation(project(":ffi"))
+	// The threads X11 is spoken to on, which are the process's one pool's, and what reading a font threw made a value.
+	implementation(project(":coroutines"))
 	// The values a window is told how to draw by (its fonts, how far the wheel scrolls) are written as they are kept.
 	api(libs.kotlinx.serialization.core)
 	api(libs.kotlinx.coroutines.core)

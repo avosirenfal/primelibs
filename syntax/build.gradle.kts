@@ -8,6 +8,8 @@ plugins {
 dependencies {
 	api(project(":text"))
 	api(project(":decoration"))
+	// The threads a text is lexed on, which are the process's one pool's.
+	implementation(project(":coroutines"))
 	api(libs.kotlinx.coroutines.core)
 	api(libs.kotlinx.collections.immutable)
 

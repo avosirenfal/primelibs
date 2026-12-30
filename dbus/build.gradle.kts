@@ -13,6 +13,9 @@ dependencies {
 	api(libs.kotlinx.coroutines.core)
 	// State shared between threads, each kind as the type that says what it guarantees (Guarded, Published).
 	implementation(project(":concurrent"))
+	// The threads served methods and writes run on, which are the process's one pool's, and what a handler threw
+	// made a value.
+	implementation(project(":coroutines"))
 
 	testImplementation(libs.kotlinx.coroutines.test)
 	testFixturesImplementation(platform(libs.junit.bom))

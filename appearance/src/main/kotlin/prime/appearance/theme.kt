@@ -4,7 +4,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -22,6 +21,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import prime.coroutines.Pool
 import prime.macos.prefersDark
 import prime.platform.Os
 
@@ -122,7 +122,7 @@ class Appearance private constructor(
 			themes: Flow<Theme>,
 			environment: Map<String, String> = System.getenv(),
 		): Appearance {
-			val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+			val scope = CoroutineScope(SupervisorJob() + Pool.machine.compute)
 			val tones =
 				themes
 					.distinctUntilChanged()
@@ -160,4 +160,4 @@ fun macColorScheme(every: Duration = 1.seconds): Flow<ColorScheme> =
 			)
 			delay(every)
 		}
-	}.distinctUntilChanged().flowOn(Dispatchers.IO)
+	}.distinctUntilChanged().flowOn(Pool.machine.waiting)

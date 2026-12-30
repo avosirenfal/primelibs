@@ -14,6 +14,8 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import org.jetbrains.skia.Data
+import prime.coroutines.attempted
+import prime.coroutines.or
 import prime.values.Value
 
 /*
@@ -169,7 +171,7 @@ internal fun offered(table: (String) -> ByteArray?): List<Offered> {
 			table(listed)
 				?.let(ByteBuffer::wrap)
 				?.let { read ->
-					runCatching {
+					attempted {
 						val list = read.u16(6)
 
 						(0 until read.u16(list)).mapNotNull { index ->
@@ -189,7 +191,7 @@ internal fun offered(table: (String) -> ByteArray?): List<Offered> {
 								)
 							}
 						}
-					}.getOrNull()
+					}.or { null }
 				}.orEmpty()
 		}.groupBy(Offered::tag)
 		.map { (tag, same) -> Offered(tag, same.firstNotNullOfOrNull(Offered::name)) }
@@ -200,7 +202,7 @@ private fun ByteBuffer.u16(at: Int): Int = getShort(at).toInt() and 0xFFFF
 
 /** The names a font's `name` table has, by their numbers: in English as Windows has them, before any other. */
 private fun names(table: ByteArray): Map<Int, String> =
-	runCatching {
+	attempted {
 		val read = ByteBuffer.wrap(table)
 		val storage = read.u16(4)
 
@@ -229,4 +231,4 @@ private fun names(table: ByteArray): Map<Int, String> =
 			}.sortedBy { it.second }
 			.groupBy({ it.first }, { it.third })
 			.mapValues { it.value.first() }
-	}.getOrDefault(emptyMap())
+	}.or { emptyMap() }

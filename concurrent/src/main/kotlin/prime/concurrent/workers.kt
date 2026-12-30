@@ -384,12 +384,15 @@ class Workers(
 		 * Indices taken and run until none are left, or until [stop] says so before the next is taken: an index is
 		 * only ever left untaken, never taken and dropped, so the caller's own [work], which never stops, runs it.
 		 */
+		@Suppress("ktlint:house:no-broad-catch")
 		fun work(stop: () -> Boolean = { false }) {
 			while (!stop()) {
 				val i = next.getAndIncrement()
 
 				if (i >= count)
 					return
+				// A worker thread's loop outlives whatever one index throws, which is kept for the caller; nothing
+				// here is a coroutine to be cancelled.
 				try {
 					if (failure.get() == null)
 						body(i)

@@ -16,7 +16,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -30,6 +29,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import prime.concurrent.Guarded
 import prime.concurrent.Published
+import prime.coroutines.Pool
+import prime.coroutines.attempted
+import prime.coroutines.or
 
 /*
  * A connection to a bus. Opening one connects to the bus's socket, makes the handshake and calls the bus's `Hello`,
@@ -99,7 +101,8 @@ internal class Link(
 		private set
 
 	/** Where served methods run, and where a closed subscription tells the bus it is done; cancelled on close. */
-	val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("dbus"))
+	val scope =
+		CoroutineScope(SupervisorJob() + Pool.machine.compute + CoroutineName("dbus"))
 
 	private val reader = Thread(::read, "dbus-reader").apply { isDaemon = true }
 
@@ -142,7 +145,7 @@ internal class Link(
 
 			return Exchange.Closed(why)
 		}
-		if (!withContext(Dispatchers.IO) { send(call) }) {
+		if (!withContext(Pool.machine.waiting) { send(call) }) {
 			pending.remove(call.serial)
 
 			return Exchange.Closed(closedBecause ?: "the write failed")
@@ -186,6 +189,8 @@ internal class Link(
 		}
 	}
 
+	// The reader's own thread, and no coroutine: whatever ends it, those who wait are told the link is closed.
+	@Suppress("ktlint:house:no-broad-catch")
 	private fun read() {
 		val why =
 			try {
@@ -266,7 +271,7 @@ internal class Link(
 					val reply = handler.answer(call)
 
 					if (!call.flags.noReplyExpected)
-						withContext(Dispatchers.IO) { send(reply) }
+						withContext(Pool.machine.waiting) { send(reply) }
 				}
 			// Every peer answers org.freedesktop.DBus.Peer.Ping, by the specification.
 			call.interfaceName?.value == "org.freedesktop.DBus.Peer" &&
@@ -369,7 +374,7 @@ class Connection internal constructor(
 				encodeBody(signal.arguments, arguments),
 			)
 
-		return if (withContext(Dispatchers.IO) { link.send(message) })
+		return if (withContext(Pool.machine.waiting) { link.send(message) })
 			Reply.Returned(Unit)
 		else
 			Reply.Failed(DBusError.Closed(link.closedBecause ?: "the write failed"))
@@ -535,7 +540,7 @@ class Connection internal constructor(
 
 		/** The first of [addresses] that opens, or why none did. */
 		suspend fun open(addresses: List<BusAddress>): Opening =
-			withContext(Dispatchers.IO) {
+			withContext(Pool.machine.waiting) {
 				if (addresses.isEmpty())
 					return@withContext Opening.Failed(listOf(OpenFailure.NoAddress))
 
@@ -637,13 +642,7 @@ class Connection internal constructor(
 
 		/** What [answer] gave, or `Failed` with what it threw. */
 		private suspend fun <R> answered(answer: suspend () -> Answer<R>): Answer<R> =
-			try {
-				answer()
-			} catch (failed: kotlinx.coroutines.CancellationException) {
-				throw failed
-			} catch (failed: Exception) {
-				Answer.Failed(ErrorName.FAILED, failed.toString())
-			}
+			attempted { answer() }.or { Answer.Failed(ErrorName.FAILED, it.toString()) }
 	}
 }
 
@@ -679,7 +678,7 @@ class Subscription<A> internal constructor(
 						Flags(noReplyExpected = true),
 					)
 
-				withContext(Dispatchers.IO) { link.send(call) }
+				withContext(Pool.machine.waiting) { link.send(call) }
 			}
 	}
 }

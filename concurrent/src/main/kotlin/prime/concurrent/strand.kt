@@ -68,6 +68,8 @@ class Strand internal constructor(
 		workers.submit(Priority(lane, rank)) { runOne() }
 	}
 
+	// A worker thread's loop outlives whatever one task throws, and nothing here is a coroutine to be cancelled.
+	@Suppress("ktlint:house:no-broad-catch")
 	private fun runOne() {
 		val task = state.guarded { waiting.poll() }
 

@@ -65,6 +65,7 @@ object AppEvents {
 	private const val REOPEN = 0x72617070
 
 	/** What is thrown where a Mac calls back is said, and goes no further: thrown on, it would end the process. */
+	@Suppress("ktlint:house:no-broad-catch")
 	private fun guarded(work: () -> Unit) {
 		try {
 			work()
@@ -104,6 +105,7 @@ object AppEvents {
 	 * then (the folders gone to lately); an item chosen is given to [chosen], on the windows' thread, as what it asks
 	 * for. Whether it could be: not where the application has no delegate.
 	 */
+	@Suppress("ktlint:house:no-broad-catch")
 	fun <T> dockMenu(entries: () -> List<DockEntry<T>>, chosen: (T) -> Unit): Boolean {
 		// What each item of the menu shown last asks for, by its tag.
 		val shown = AtomicReference<List<T>>(emptyList())
@@ -176,6 +178,7 @@ object AppEvents {
 					"@24@0:8@16",
 					Library.upcall<AnswersObject>(
 						AnswersObject { _, _, _ ->
+							// Nothing may be thrown back into AppKit as it asks: it would end the process.
 							try {
 								val made = entries()
 

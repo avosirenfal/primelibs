@@ -12,6 +12,8 @@ import kotlin.io.path.readLines
 import kotlin.io.path.readText
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
+import prime.coroutines.attempted
+import prime.coroutines.or
 
 /*
  * Linux's graphics devices and libraries, as every distribution has them: the devices as the kernel lists them in sysfs,
@@ -143,11 +145,9 @@ class SysfsDevices(
 			Access.Open
 		else
 			Access.Denied(
-				try {
+				attempted {
 					Files.readAttributes(node, PosixFileAttributes::class.java).group().name
-				} catch (unknown: Exception) {
-					null
-				},
+				}.or { null },
 			)
 
 	private fun linksTo(link: Path, name: String): Boolean =

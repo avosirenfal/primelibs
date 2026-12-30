@@ -76,7 +76,17 @@ object Ui : CoroutineDispatcher() {
 		block: () -> T,
 	) : Runnable {
 		private val answered = CountDownLatch(1)
-		private val result by lazy { runCatching(block) }
+
+		// Whatever the block throws, an error among it, is the caller's, who waits: thrown on the windows' thread, the
+		// caller would wait for good.
+		@Suppress("ktlint:house:no-broad-catch")
+		private val result by lazy {
+			try {
+				Result.success(block())
+			} catch (thrown: Throwable) {
+				Result.failure(thrown)
+			}
+		}
 
 		override fun run() {
 			result

@@ -6,6 +6,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -284,5 +286,43 @@ class BlockingTest {
 				},
 			)
 			assertEquals(0, never.get())
+		}
+}
+
+class RunsTest {
+	@Test
+	fun workIsStoppedByItsName_AllOfItWhenClosed_AndAtOnceWhereItBeginsAfterwards() {
+		val runs = Runs<String>()
+		val copy = runs.begin("copy")
+		val again = runs.begin("copy")
+		val delete = runs.begin("delete")
+		val over = runs.begin("copy")
+
+		over.close()
+		runs.stop("copy")
+		assertEquals(
+			listOf(true, true, false, false),
+			listOf(copy, again, delete, over).map {
+				it.stop.asked
+			},
+		)
+		runs.close()
+		assertTrue(delete.stop.asked)
+		// What was over when they were closed was nobody's to stop.
+		assertFalse(over.stop.asked)
+		assertTrue(runs.begin("late").stop.asked)
+	}
+
+	@Test
+	fun closedWhileWorkBegins_NoneGoesOnUnstopped() =
+		runBlocking(Dispatchers.Default) {
+			repeat(20_000) {
+				val runs = Runs<Int>()
+				val closing = launch { runs.close() }
+				val begun = (0 until 4).map { n -> async { runs.begin(n) } }.awaitAll()
+
+				closing.join()
+				assertTrue(begun.all { it.stop.asked })
+			}
 		}
 }

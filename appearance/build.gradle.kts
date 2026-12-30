@@ -10,6 +10,8 @@ plugins {
 dependencies {
 	api(project(":dbus"))
 	api(project(":platform"))
+	// The threads its flows run on, which are the process's one pool's.
+	implementation(project(":coroutines"))
 	// The appearance a Mac's user has chosen (CFPreferences).
 	implementation(project(":macos"))
 

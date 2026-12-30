@@ -21,6 +21,8 @@ dependencies {
 	api(project(":values"))
 	// State shared between threads, each kind as the type that says what it guarantees (Guarded, Published).
 	implementation(project(":concurrent"))
+	// What something threw made a value, a cancellation never among it.
+	implementation(project(":coroutines"))
 	// Native functions as typed Kotlin functions: libwayland-client's, libX11's and libc's.
 	implementation(project(":ffi"))
 	// A Mac's panel, made as AppKit makes one, for an overlay there.

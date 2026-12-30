@@ -57,6 +57,8 @@ import org.lwjgl.sdl.SDL_Rect
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.system.MemoryUtil
 import org.lwjgl.system.Platform
+import prime.coroutines.attempted
+import prime.coroutines.or
 
 /*
  * How a window's pixels are made: by Skia, on the GPU through OpenGL where there is a GPU, and on the CPU where there
@@ -421,12 +423,12 @@ internal sealed interface Pixels : AutoCloseable {
 						1.also(::SDL_GL_SetSwapInterval)
 
 				val skia =
-					try {
+					attempted {
 						GlLookup.egl = video == Video.Wayland
 						DirectContext.makeGLWithInterface(
 							GLAssembledInterface.createFromNativePointers(0L, GlLookup.stub.address()),
 						)
-					} catch (unusable: RuntimeException) {
+					}.or { unusable ->
 						return failed(
 							"Skia could not draw with its OpenGL: ${unusable.message ?: unusable.javaClass.simpleName}",
 						)

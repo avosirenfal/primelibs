@@ -3,6 +3,8 @@ package prime.window
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.semantics.SemanticsOwner
+import prime.coroutines.attempted
+import prime.coroutines.or
 
 /*
  * What a window's frame was laying out when it failed. Compose's own errors in layout name the node they failed on by
@@ -18,7 +20,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 
 /** The roots of the layout trees under [owners]: a window's, one for each of its layers (a menu open, a tooltip). */
 internal fun rootsOf(owners: Collection<SemanticsOwner>): List<LayoutInfo> =
-	owners.mapNotNull { runCatching { it.rootSemanticsNode.layoutInfo }.getOrNull() }
+	owners.mapNotNull { attempted { it.rootSemanticsNode.layoutInfo }.or { null } }
 
 /** A report of [error], which a frame of the window [title] failed with, its layout trees those under [roots]. */
 internal fun frameReport(
@@ -60,8 +62,8 @@ internal fun frameReport(
 /** [info] in a line: its id, whether it is placed, its size, and what modifies it, outermost first. */
 private fun describe(info: LayoutInfo): String {
 	val modifiers =
-		runCatching { info.getModifierInfo().map { nameOf(it.modifier) } }
-			.getOrElse { listOf("(its modifiers cannot be read: $it)") }
+		attempted { info.getModifierInfo().map { nameOf(it.modifier) } }
+			.or { listOf("(its modifiers cannot be read: $it)") }
 
 	val placed = if (info.isPlaced) "placed" else "not placed"
 
@@ -80,13 +82,13 @@ private fun nameOf(modifier: Modifier): String {
 		}
 
 	val tag =
-		runCatching {
+		attempted {
 			modifier.javaClass
 				.getDeclaredField("tag")
 				.apply {
 					isAccessible = true
 				}.get(modifier)
-		}.getOrNull()
+		}.or { null }
 
 	return if (tag is String)
 		"testTag($tag)"
@@ -105,11 +107,11 @@ private fun findIn(info: LayoutInfo, id: Int): LayoutInfo? =
 
 /** [info]'s children, as its semantics tree knows them; none where Compose does not answer to that. */
 private fun childrenOf(info: LayoutInfo): List<LayoutInfo> =
-	runCatching {
+	attempted {
 		(
 			info.javaClass
 				.getMethod(
 					"getChildrenInfo",
 				).invoke(info) as List<*>
 		).filterIsInstance<LayoutInfo>()
-	}.getOrDefault(emptyList())
+	}.or { emptyList() }

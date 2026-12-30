@@ -8,6 +8,8 @@ plugins {
 dependencies {
 	// What is said of a type the Compose compiler cannot see into: a text is a value.
 	api(project(":values"))
+	// The threads a file is read on, which are the process's one pool's.
+	implementation(project(":coroutines"))
 	api(libs.kotlinx.coroutines.core)
 
 	testImplementation(libs.kotlinx.coroutines.test)

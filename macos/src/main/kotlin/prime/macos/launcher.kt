@@ -216,6 +216,7 @@ class HotKey private constructor(
 			val arena = Arena.ofShared()
 			val target = applicationTarget()
 
+			@Suppress("ktlint:house:no-broad-catch")
 			val told =
 				Library.upcall<EventHandler>(
 					EventHandler { _, _, _ ->
@@ -346,11 +347,18 @@ object MainThread {
 		val done = java.util.concurrent.CompletableFuture<Result<T>>()
 
 		Arena.ofConfined().use { arena ->
-			// Nothing may be thrown back into the queue: what the work throws is carried here.
+			// Nothing may be thrown back into the queue: what the work throws, an error among it, is carried here.
+			@Suppress("ktlint:house:no-broad-catch")
 			val function =
 				Library.upcall<DispatchWork>(
 					DispatchWork {
-						done.complete(runCatching(work))
+						done.complete(
+							try {
+								Result.success(work())
+							} catch (thrown: Throwable) {
+								Result.failure(thrown)
+							},
+						)
 					},
 					arena,
 				)
@@ -419,6 +427,7 @@ class Panel internal constructor(
 			)
 
 		/** The right button's press handed to whatever is next to answer it: SDL's listener, which tells SDL of it. */
+		@Suppress("ktlint:house:no-broad-catch")
 		private val handsOn =
 			Library.upcall<Takes>(
 				Takes { self, _, event ->

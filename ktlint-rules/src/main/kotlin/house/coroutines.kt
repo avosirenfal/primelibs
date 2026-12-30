@@ -6,7 +6,7 @@ import com.pinterest.ktlint.rule.engine.core.api.Rule
 import com.pinterest.ktlint.rule.engine.core.api.RuleAutocorrectApproveHandler
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 
-private typealias Emit = (
+private typealias Saying = (
 	offset: Int,
 	errorMessage: String,
 	canBeAutoCorrected: Boolean,
@@ -23,7 +23,7 @@ abstract class SayingRule(
 	/** What is wrong with [node], where something is. */
 	protected abstract fun wrong(node: ASTNode): String?
 
-	override fun beforeVisitChildNodes(node: ASTNode, emit: Emit) {
+	override fun beforeVisitChildNodes(node: ASTNode, emit: Saying) {
 		wrong(node)?.let { emit(node.startOffset, it, false) }
 	}
 }

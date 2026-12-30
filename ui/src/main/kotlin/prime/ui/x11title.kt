@@ -2,8 +2,8 @@ package prime.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import prime.coroutines.Pool
 import prime.window.NativeHandle
 import prime.window.NativeWindow
 
@@ -22,7 +22,7 @@ fun TitleBarTone(window: NativeWindow, dark: Boolean) {
 		val handle = window.handle as? NativeHandle.X11 ?: return@LaunchedEffect
 		val x = X11.instance ?: return@LaunchedEffect
 
-		withContext(Dispatchers.IO) {
+		withContext(Pool.machine.waiting) {
 			val display = x.openDisplay() ?: return@withContext
 
 			x.setText(display, handle.window, "_GTK_THEME_VARIANT", if (dark) "dark" else "light")
@@ -46,7 +46,7 @@ fun TransientFor(window: NativeWindow, parent: Long?) {
 		if (parent == null)
 			return@LaunchedEffect
 
-		withContext(Dispatchers.IO) {
+		withContext(Pool.machine.waiting) {
 			val display = x.openDisplay() ?: return@withContext
 
 			x.setWindow(display, handle.window, "WM_TRANSIENT_FOR", parent)
