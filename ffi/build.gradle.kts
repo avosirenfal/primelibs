@@ -7,7 +7,7 @@ plugins {
 }
 
 // The same tests where a binding is a proxy, as it is in a program compiled ahead of time (Library.bind).
-val aheadTest by tasks.registering(Test::class) {
+val aheadTest = tasks.register<Test>("aheadTest") {
 	description =
 		"The tests, with functions bound as a program compiled ahead of time binds them."
 	group = "verification"
