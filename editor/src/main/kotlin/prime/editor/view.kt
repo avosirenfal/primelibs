@@ -49,8 +49,8 @@ import prime.ui.Space
 
 /** A stretch of a piece, from [from] to [until] of the text, and how it looks: all that is said of it, as one look. */
 internal class Run(
-	val from: Int,
-	val until: Int,
+	val from: Long,
+	val until: Long,
 	val look: Look,
 )
 
@@ -60,14 +60,17 @@ internal class Run(
  * ([Look.over]). What nothing is said of is in none of them.
  */
 internal fun resolved(
-	from: Int,
-	until: Int,
-	looks: List<Triple<Int, Int, Look>>,
+	from: Long,
+	until: Long,
+	looks: List<Triple<Long, Long, Look>>,
 ): List<Run> {
 	if (looks.isEmpty())
 		return emptyList()
 
-	// Where each look begins and ends, in the order of the text: those said of a place are the ones begun and not ended.
+	require(until - from <= Int.MAX_VALUE) { "$from..$until is more than a piece of a text" }
+
+	// Where each look begins and ends, in the order of the text: those said of a place are the ones begun and not
+	// ended. A place is kept as how far into the stretch it is, which is what orders them.
 	val edges = ArrayList<Long>(looks.size * 2)
 
 	looks.forEachIndexed { index, (start, end, _) ->
@@ -75,8 +78,8 @@ internal fun resolved(
 		val ended = minOf(end, until)
 
 		if (ended > begun) {
-			edges += begun.toLong() shl 32 or (index.toLong() shl 1) or 1L
-			edges += ended.toLong() shl 32 or (index.toLong() shl 1)
+			edges += begun - from shl 32 or (index.toLong() shl 1) or 1L
+			edges += ended - from shl 32 or (index.toLong() shl 1)
 		}
 	}
 	edges.sort()
@@ -86,9 +89,9 @@ internal fun resolved(
 	var at = 0
 
 	while (at < edges.size) {
-		val place = (edges[at] shr 32).toInt()
+		val place = from + (edges[at] shr 32)
 
-		while (at < edges.size && (edges[at] shr 32).toInt() == place) {
+		while (at < edges.size && from + (edges[at] shr 32) == place) {
 			val index = (edges[at] and 0xFFFFFFFFL).toInt() shr 1
 
 			if (edges[at] and 1L == 1L)
@@ -103,9 +106,9 @@ internal fun resolved(
 
 			// What goes on looking the same is one stretch.
 			if (last != null && last.until == place && last.look == look)
-				runs[runs.size - 1] = Run(last.from, (edges[at] shr 32).toInt(), look)
+				runs[runs.size - 1] = Run(last.from, from + (edges[at] shr 32), look)
 			else if (look != Look.None)
-				runs += Run(place, (edges[at] shr 32).toInt(), look)
+				runs += Run(place, from + (edges[at] shr 32), look)
 		}
 	}
 
@@ -120,8 +123,8 @@ private val Look.line: Pair<Underline, Color>? get() = underline?.to(color)
 /** A piece as it is drawn: its text laid out, and what is painted onto it, each at places of the whole text. */
 internal class Block(
 	val piece: Piece,
-	val from: Int,
-	val until: Int,
+	val from: Long,
+	val until: Long,
 	/** Whether it is the last piece of its line, and whether that line ends with a line feed. */
 	val ends: Boolean,
 	val fed: Boolean,
@@ -131,12 +134,22 @@ internal class Block(
 	val notes: List<Note>,
 ) {
 	/** A place of the piece, as the text counts it. */
-	fun told(caret: Caret): Caret =
+	fun told(caret: Within): Caret =
 		Caret(
 			from + caret.offset,
 			// The end of a piece that the line goes on after is where the next piece begins, on another row.
-			caret.leaning || (caret.offset == until - from && !ends && until > from),
+			caret.leaning || (from + caret.offset == until && !ends && until > from),
 		)
+
+	/**
+	 * How far into the piece [place] of the text is: just before it or just past it, from outside it, which is what
+	 * a stretch that begins before the piece or goes on after it is to the piece. A piece is a string, so this is
+	 * counted as a string counts.
+	 */
+	fun into(place: Long): Int = (place - from).coerceIn(-1, until - from + 1).toInt()
+
+	/** A place of the text that is in the piece, as the piece counts it. */
+	fun within(caret: Caret): Within = Within(into(caret.offset), caret.leaning)
 
 	/** What is painted behind the text and under it, where in the piece's own layout: made when first drawn. */
 	val backs: List<Painted> by lazy(LazyThreadSafetyMode.NONE) {
@@ -144,7 +157,7 @@ internal class Block(
 	}
 
 	val unders: List<Painted> by lazy(LazyThreadSafetyMode.NONE) {
-		painted(Look::line) { laid.boxes(it.from - from, it.until - from) }
+		painted(Look::line) { laid.boxes(into(it.from), into(it.until)) }
 	}
 
 	/**
@@ -171,8 +184,8 @@ internal class Block(
 	 * The boxes of what is from [start] to [end] of the text, in the piece's own layout, and one more, a space
 	 * wide, for the line's end where the stretch goes on past it.
 	 */
-	fun boxes(start: Int, end: Int): List<Rect> =
-		laid.boxes(start - from, end - from).let {
+	fun boxes(start: Long, end: Long): List<Rect> =
+		laid.boxes(into(start), into(end)).let {
 			if (fed && end > until && start <= until)
 				it + feed()
 			else
@@ -263,8 +276,8 @@ private class Chain(
 /** What the pointer rests on that has something to say: [text], said of what is from [from] to [until]. */
 internal data class Said(
 	val text: String,
-	val from: Int,
-	val until: Int,
+	val from: Long,
+	val until: Long,
 )
 
 /** The room kept around the text, in pixels. */
@@ -472,6 +485,14 @@ internal class View(
 		forgotten()
 	}
 
+	/** The text is another, of which nothing is known from the one before: what was seen from stays, as near as may be. */
+	fun replaced() {
+		anchor = Piece(anchor.line.coerceAtMost(rope.lines - 1), 0)
+		widest = 0.0
+		runs.clear()
+		forgotten()
+	}
+
 	private fun forgotten() {
 		blocks.clear()
 		lines.clear()
@@ -520,16 +541,17 @@ internal class View(
 	 * What of [runs] shapes the text of the piece from [from] to [until], at places counted from the piece's start:
 	 * the same for any two pieces whose text comes out the same, whatever else is said of them.
 	 */
-	private fun shapes(runs: List<Run>, from: Int, until: Int): List<Shape> {
+	private fun shapes(runs: List<Run>, from: Long, until: Long): List<Shape> {
 		val shapes = ArrayList<Shape>()
 
 		for (run in runs) {
 			val look = run.look
 
+			// The runs are of the piece ([resolved]), and so within it.
 			val shape =
 				Shape(
-					run.from - from,
-					minOf(run.until, until) - from,
+					(run.from - from).toInt(),
+					(minOf(run.until, until) - from).toInt(),
 					look.color,
 					look.weight,
 					look.italic == true,
@@ -580,7 +602,7 @@ internal class View(
 						.inlays(from, until)
 						.filter { it.at >= from && (it.at < until || (ends && it.at == until)) }
 						.sortedBy { it.at }
-						.map { it.copy(at = it.at - from) }
+						.map { Hint((it.at - from).toInt(), it.text, it.look, it.tip) }
 
 			// A note's look is over the looks of what it is about, as a look said after them would be.
 			val runs =
@@ -804,7 +826,7 @@ internal class View(
 			x = kept.x
 		} else {
 			index =
-				rope.pieceIn(line, line.from + (from / advance).toInt().coerceIn(0, line.length))
+				rope.pieceIn(line, line.from + (from / advance).toLong().coerceIn(0, line.length))
 			x = (rope.cut(line, index) - line.from).toDouble() * advance
 		}
 		while (index > 0 && x > from) {
@@ -885,7 +907,7 @@ internal class View(
 			index--
 
 		val block = block(Piece(line.index, index))
-		val within = Caret(offset - block.from, caret.leaning)
+		val within = block.within(Caret(offset, caret.leaning))
 		val left =
 			if (wrap || line.pieces == 1)
 				0.0
@@ -1028,7 +1050,7 @@ internal class View(
 				continue
 			for (chip in laid.chips)
 				if (laid.gap(chip)?.contains(within) == true)
-					return chip.inlay.tip?.let { Said(it, from + chip.inlay.at, from + chip.inlay.at) }
+					return chip.hint.tip?.let { Said(it, from + chip.hint.at, from + chip.hint.at) }
 
 			val at = from + (laid.under(within.x, floor(within.y / line).toInt()) ?: continue)
 			val notes =
@@ -1051,7 +1073,7 @@ internal class View(
 	}
 
 	/** The place of the character drawn under [pointer]: none, where it is on none (past a row's end, beside the text). */
-	fun over(pointer: Offset): Int? {
+	fun over(pointer: Offset): Long? {
 		val frame = frame()
 		val x = pointer.x - frame.origin
 
@@ -1366,7 +1388,7 @@ internal class View(
 
 				if (wrap) {
 					val offset =
-						((rows - low) * held).toInt().coerceIn(line.from, line.until)
+						((rows - low) * held).toLong().coerceIn(line.from, line.until)
 					val index = rope.pieceIn(line, offset)
 					val block = block(Piece(low, index))
 					val share =
@@ -1495,7 +1517,7 @@ internal class View(
 		val frame = frame()
 		val shown = frame.holding(caret) ?: return null
 		val block = shown.block
-		val within = Caret(caret.offset - block.from, caret.leaning)
+		val within = block.within(caret)
 		val x = frame.origin + shown.left + block.laid.across(within)
 		val y = shown.top + block.laid.row(within) * line
 
@@ -1527,7 +1549,7 @@ internal class View(
 		val block = shown.block
 
 		return block.laid
-			.clear(Caret(caret.offset - block.from, caret.leaning))
+			.clear(block.within(caret))
 			.moved(frame.origin + shown.left)
 	}
 

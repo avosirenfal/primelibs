@@ -61,11 +61,11 @@ internal class Stage(
 	var size by mutableStateOf(size)
 
 	/** The stretch the caller says leads somewhere: none, unless a test says. */
-	var link by mutableStateOf<IntRange?>(null)
+	var link by mutableStateOf<LongRange?>(null)
 
 	/** Each place the editor said the pointer aimed at, and each place it said was followed. */
-	val aims = ArrayList<Int?>()
-	val follows = ArrayList<Int>()
+	val aims = ArrayList<Long?>()
+	val follows = ArrayList<Long>()
 
 	val controller = EditorController()
 
@@ -142,12 +142,19 @@ internal class Staged(
 	}
 
 	/** Where the caret would be drawn at [offset]: its row's box there. In sight, or the test fails. */
-	fun box(offset: Int, leaning: Boolean = false): Rect =
+	fun box(offset: Long, leaning: Boolean = false): Rect =
 		seeing { requireNotNull(box(Caret(offset, leaning))) { "$offset is not in sight" } }
 
-	fun x(offset: Int): Float = box(offset).left
+	fun x(offset: Long): Float = box(offset).left
 
-	fun top(offset: Int): Float = box(offset).top
+	fun top(offset: Long): Float = box(offset).top
+
+	/** The same of a place found in a string, which counts as a string does. */
+	fun box(offset: Int, leaning: Boolean = false): Rect = box(offset.toLong(), leaning)
+
+	fun x(offset: Int): Float = x(offset.toLong())
+
+	fun top(offset: Int): Float = top(offset.toLong())
 
 	/** Where across the editor rows begin. */
 	fun origin(): Float = seeing { frame().origin }

@@ -30,7 +30,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import prime.decoration.Inlay
+import prime.decoration.Look
 import prime.text.characterAfter
 import prime.text.characterBefore
 
@@ -293,13 +293,21 @@ internal data class Shape(
 internal data class Matter(
 	val text: String,
 	val shapes: List<Shape>,
-	val hints: List<Inlay>,
+	val hints: List<Hint>,
 	val width: Int?,
+)
+
+/** A hint in a piece: an [Inlay], at a place counted from the piece's start. */
+internal data class Hint(
+	val at: Int,
+	val text: String,
+	val look: Look,
+	val tip: String?,
 )
 
 /** A hint as it is drawn: its words laid out, and which gap of the piece's layout is its. */
 internal class Chip(
-	val inlay: Inlay,
+	val hint: Hint,
 	val words: Paragraph,
 	val gap: Int,
 	val shown: Int,
@@ -307,6 +315,15 @@ internal class Chip(
 
 /** A place in the text, and whether it leans back: at a place a row was broken at, the end of the row before. */
 internal data class Caret(
+	val offset: Long,
+	val leaning: Boolean = false,
+)
+
+/**
+ * A place in a piece, counted from the piece's start, and whether it leans back: what a [Caret] is to the piece it
+ * is in ([Block.within], [Block.told]). A piece is a string, so a place in one is counted as a string counts.
+ */
+internal data class Within(
 	val offset: Int,
 	val leaning: Boolean = false,
 )
@@ -388,7 +405,7 @@ internal class Laid(
 		row < rows - 1 && paragraph.getLineEnd(row, true) == paragraph.getLineEnd(row)
 
 	/** Which row [caret] is in. */
-	fun row(caret: Caret): Int {
+	fun row(caret: Within): Int {
 		val at = shown(caret.offset)
 		val row = paragraph.getLineForOffset(at)
 
@@ -399,7 +416,7 @@ internal class Laid(
 	}
 
 	/** How far across its row [caret] is drawn. */
-	fun across(caret: Caret): Float {
+	fun across(caret: Within): Float {
 		val at = shown(caret.offset)
 		val row = paragraph.getLineForOffset(at)
 
@@ -413,7 +430,7 @@ internal class Laid(
 	 * Where across its row [caret] may be drawn without touching the characters beside it: after what the one
 	 * before it is drawn on, and before what the one after it is. Known only where the text is written one way.
 	 */
-	fun clear(caret: Caret): Clear {
+	fun clear(caret: Within): Clear {
 		if (!plain)
 			return Clear.Open
 
@@ -458,7 +475,7 @@ internal class Laid(
 	}
 
 	/** The place nearest [x] across row [row]. */
-	fun at(x: Float, row: Int): Caret {
+	fun at(x: Float, row: Int): Within {
 		val within = row.coerceIn(0, rows - 1)
 		val at = paragraph.getOffsetForPosition(Offset(x, (within + 0.5f) * line))
 
@@ -470,19 +487,19 @@ internal class Laid(
 			val last = lasts[within]
 
 			if (at >= last && x > (across(last) + fars[within]) / 2)
-				return Caret(told(paragraph.getLineEnd(within)), leaning = true)
+				return Within(told(paragraph.getLineEnd(within)), leaning = true)
 		}
 
-		return Caret(told(at))
+		return Within(told(at))
 	}
 
 	/** Where row [row] begins, and where it ends: before the spaces it was broken after. */
-	fun start(row: Int): Caret =
-		Caret(told(paragraph.getLineStart(row.coerceIn(0, rows - 1))))
+	fun start(row: Int): Within =
+		Within(told(paragraph.getLineStart(row.coerceIn(0, rows - 1))))
 
-	fun end(row: Int): Caret =
+	fun end(row: Int): Within =
 		row.coerceIn(0, rows - 1).let {
-			Caret(told(paragraph.getLineEnd(it, true)), leaning = tight(it))
+			Within(told(paragraph.getLineEnd(it, true)), leaning = tight(it))
 		}
 
 	/** Whether the piece is written right to left, so that its end is at its left. */

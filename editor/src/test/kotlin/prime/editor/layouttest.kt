@@ -38,7 +38,7 @@ class LayoutTest {
 				val at = box(offset)
 
 				assertTrue(at.left >= origin && at.left <= 400f, "$offset is at ${at.left}")
-				if (offset % 30 == 0 && offset < length)
+				if (offset % 30 == 0L && offset < length)
 					near(origin, at.left, "row start $offset")
 			}
 			assertFalse(seeing { wide })
@@ -97,12 +97,12 @@ class LayoutTest {
 			// End goes to the row's end and stays in the row; from there, a step on is the next row's second place.
 			doing { select(Selection(3)) }
 			doing { edge(end = true, extended = false) }
-			assertEquals(Caret(broken, leaning = true), editing.caret)
+			assertEquals(Caret(broken.toLong(), leaning = true), editing.caret)
 			doing { edge(end = false, extended = false) }
 			assertEquals(Caret(0), editing.caret)
 			doing { edge(end = true, extended = false) }
 			doing { step(forward = true, word = false, extended = false) }
-			assertEquals(broken + 1, editing.selection.head)
+			assertEquals(broken + 1L, editing.selection.head)
 		}
 
 	@Test
@@ -268,12 +268,12 @@ class LayoutTest {
 				doing { select(Selection(0)) }
 
 				val forward =
-					generateSequence(0) {
+					generateSequence(0L) {
 						doing { step(forward = true, word = false, extended = false) }
 						editing.selection.head.takeIf { head -> head != it }
 					}.toList()
 
-				assertEquals(places, forward)
+				assertEquals(places.map(Int::toLong), forward)
 
 				val back =
 					generateSequence(stage.rope.length) {
@@ -281,7 +281,7 @@ class LayoutTest {
 						editing.selection.head.takeIf { head -> head != it }
 					}.toList()
 
-				assertEquals(places.reversed(), back)
+				assertEquals(places.reversed().map(Int::toLong), back)
 
 				// Rubbing out takes a whole character: the family is gone at once, and the x before it stays.
 				doing { select(Selection(written[0].first.length + 1 + 12)) }
@@ -335,10 +335,10 @@ class LayoutTest {
 			var from = 0
 
 			for ((line, starts) in written) {
-				val block = blocks.first { it.from == from }
+				val block = blocks.first { it.from == from.toLong() }
 
 				for ((start, end) in starts.zipWithNext()) {
-					val boxes = block.boxes(from + start, from + end)
+					val boxes = block.boxes((from + start).toLong(), (from + end).toLong())
 
 					assertEquals(1, boxes.size, "\"$line\" at $start")
 					near(x(from + start) - x(from), boxes[0].left)
@@ -347,7 +347,7 @@ class LayoutTest {
 				}
 
 				// The whole line, and its end, which is a little wide.
-				val whole = block.boxes(from, from + line.length + 1)
+				val whole = block.boxes(from.toLong(), (from + line.length + 1).toLong())
 
 				assertEquals(if (block.fed) 2 else 1, whole.size)
 				from += line.length + 1
@@ -364,10 +364,10 @@ class LayoutTest {
 				// A step is always one character on in the text, whichever way that is across the row.
 				doing { select(Selection(0)) }
 				repeat(text.length) { index ->
-					assertEquals(index, editing.selection.head)
+					assertEquals(index.toLong(), editing.selection.head)
 					doing { step(forward = true, word = false, extended = false) }
 				}
-				assertEquals(text.length, editing.selection.head)
+				assertEquals(text.length.toLong(), editing.selection.head)
 
 				// A press anywhere along a row is a place in that row's line.
 				val lines = text.lines()
@@ -375,7 +375,7 @@ class LayoutTest {
 
 				lines.forEachIndexed { index, line ->
 					val y = top(from) + Stage.LINE / 2
-					val found = HashSet<Int>()
+					val found = HashSet<Long>()
 
 					for (across in 0 until 480 step 3) {
 						press(Offset(across.toFloat(), y))
@@ -393,9 +393,9 @@ class LayoutTest {
 				// What is selected of the Hebrew in the first line is as wide as its two halves, which are side by side.
 				val block = shown().first().block
 				val start = text.indexOf(hebrew)
-				val whole = block.boxes(start, start + hebrew.length)
+				val whole = block.boxes(start.toLong(), (start + hebrew.length).toLong())
 				val halves =
-					block.boxes(start, start + 4) + block.boxes(start + 4, start + hebrew.length)
+					block.boxes(start.toLong(), (start + 4).toLong()) + block.boxes((start + 4).toLong(), (start + hebrew.length).toLong())
 
 				fun wide(boxes: List<androidx.compose.ui.geometry.Rect>) =
 					boxes
@@ -412,7 +412,7 @@ class LayoutTest {
 				)
 				// Written right to left: its first character is at its right.
 				assertTrue(
-					block.boxes(start, start + 1)[0].left > block.boxes(start + 3, start + 4)[0].left,
+					block.boxes(start.toLong(), (start + 1).toLong())[0].left > block.boxes((start + 3).toLong(), (start + 4).toLong())[0].left,
 				)
 			}
 	}
@@ -426,7 +426,7 @@ class LayoutTest {
 		val onto =
 			decorations(
 				of = rope,
-				inlays = listOf(Inlay(5, ": Int"), Inlay(call, "name:", tip = "The parameter.")),
+				inlays = listOf(Inlay(5, ": Int"), Inlay(call.toLong(), "name:", tip = "The parameter.")),
 			)
 
 		for (wrap in listOf(true, false))
@@ -437,7 +437,7 @@ class LayoutTest {
 							.map { shown to it }
 					}
 
-				assertEquals(listOf(": Int", "name:"), chips.map { it.second.inlay.text })
+				assertEquals(listOf(": Int", "name:"), chips.map { it.second.hint.text })
 
 				val (within, chip) = chips[0]
 				val gap = requireNotNull(within.block.laid.gap(chip))
@@ -490,7 +490,7 @@ class LayoutTest {
 					shown()
 						.flatMap {
 							it.block.laid.chips
-						}.map { it.inlay.text },
+						}.map { it.hint.text },
 				)
 			}
 	}
@@ -503,7 +503,7 @@ class LayoutTest {
 		var at = 0
 		val inlays =
 			words.map { word ->
-				Inlay(at, "hint:").also { at += word.length + 1 }
+				Inlay(at.toLong(), "hint:").also { at += word.length + 1 }
 			}
 
 		staged(Stage(rope, EditorOptions(wrap = true))) {

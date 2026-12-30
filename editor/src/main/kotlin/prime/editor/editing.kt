@@ -20,6 +20,7 @@ import prime.text.characterAfter
 import prime.text.characterAt
 import prime.text.characterBefore
 import prime.text.find
+import prime.text.selected
 import prime.text.wordAfter
 import prime.text.wordAt
 import prime.text.wordBefore
@@ -155,7 +156,7 @@ internal class Editing(
 		opened = true
 		if (session != this.session) {
 			this.session = session
-			if (awaited && rope.differing(text) == null) {
+			if (awaited && rope.differs(text) == null) {
 				// The change just reported, carried on in another document: the same text, and the same place in it.
 				taken(text)
 			} else {
@@ -173,7 +174,7 @@ internal class Editing(
 			// What the caller says it made of the text, where it says: made here as it says them, and so found
 			// to be the text given.
 			asked.edit?.let { made(it, text) }
-			if (taken(text) != null)
+			if (taken(text))
 				// What was typed made into something else by the caller goes on being typed; anything else the
 				// caller did to the text ends what was being typed.
 				run =
@@ -210,30 +211,48 @@ internal class Editing(
 
 	/**
 	 * [text] is the caller's text now. Where it is the text shown, nothing is done. Where it is not, it is shown,
-	 * and the caret is moved as the least change between the two moves the place it is at. That change, or null
-	 * where there was none.
+	 * and the caret is moved as the least change between the two moves the place it is at. Whether it was another
+	 * text.
 	 */
-	private fun taken(text: Rope): Change? {
+	private fun taken(text: Rope): Boolean {
 		awaited = false
 		if (text === rope)
-			return null
+			return false
 
-		val change = rope.differing(text)
-
-		if (change == null) {
-			// The same text, and the caller's own: what it gives next is made from this one, and shares all but
-			// what it changes with it.
-			rope = text
-
-			return null
-		}
-
+		val differs = rope.differs(text)
 		val had = selections
 
-		changed(change, text)
-		chosen(had.moved(change))
+		when {
+			// The same text, and the caller's own: what it gives next is made from this one, and shares all but
+			// what it changes with it.
+			differs == null -> rope = text
+			// More put in than a change holds: another text where this one was, with nothing carried over to it.
+			differs.put > Int.MAX_VALUE -> {
+				rope = text
+				history = emptyList()
+				carry(given)
+				view.replaced()
+				chosen(
+					had.each {
+						Selection(
+							minOf(it.anchor, differs.from),
+							minOf(it.head, differs.from),
+						)
+					},
+				)
+			}
+			else ->
+				Change(
+					differs.from,
+					differs.until,
+					text.slice(differs.from, differs.from + differs.put),
+				).let {
+					changed(it, text)
+					chosen(had.moved(it))
+				}
+		}
 
-		return change
+		return differs != null
 	}
 
 	/**
@@ -245,7 +264,7 @@ internal class Editing(
 		val apart = changes.zipWithNext().all { (one, other) -> one.until <= other.from }
 
 		if (awaited || !apart || changes.isEmpty() || changes.last().until > rope.length ||
-			rope.changed(changes).differing(next) != null
+			rope.changed(changes).differs(next) != null
 		)
 			return
 
@@ -282,7 +301,7 @@ internal class Editing(
 	}
 
 	/** [offset], or where the character it is inside of begins: no caret is ever inside a character. */
-	private fun whole(offset: Int): Int = rope.characterAt(offset.coerceIn(0, rope.length))
+	private fun whole(offset: Long): Long = rope.characterAt(offset.coerceIn(0, rope.length))
 
 	/** [selections] selected, as near as the text allows: the primary alone, where there may be one range only. */
 	private fun chosen(selections: Selections, leaning: Boolean = false) {
@@ -499,7 +518,8 @@ internal class Editing(
 				},
 			)
 
-		val sought = rope.slice(selection.from, selection.until)
+		// More selected than a string holds is in the text once.
+		val sought = rope.selected(Selections.of(selection)) ?: return
 		var from = selection.until
 		var around = false
 

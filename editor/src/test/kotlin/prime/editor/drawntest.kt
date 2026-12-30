@@ -179,7 +179,7 @@ class DrawnTest {
 	}
 
 	private fun behind(from: Int, until: Int, color: Color) =
-		Styled(from, until, Look(background = color))
+		Styled(from.toLong(), until.toLong(), Look(background = color))
 
 	/** The colours runs of text from different sources are painted in, in a light palette and in a dark one. */
 	private fun tints(palette: Palette): List<Color> =
@@ -448,7 +448,7 @@ class DrawnTest {
 			Regex(pattern)
 				.findAll(text)
 				.map {
-					Styled(it.range.first, it.range.last + 1, look)
+					Styled(it.range.first.toLong(), (it.range.last + 1).toLong(), look)
 				}.toList()
 
 		return all(
@@ -479,34 +479,34 @@ class DrawnTest {
 						styled =
 							coloured(code, palette) +
 								Styled(
-									count + 4,
-									count + 9,
+									(count + 4).toLong(),
+									(count + 9).toLong(),
 									Look(underline = Underline(Underline.Shape.Dotted)),
 								) +
 								Styled(
-									code.indexOf("isNotBlank"),
-									code.indexOf("isNotBlank") + 10,
+									code.indexOf("isNotBlank").toLong(),
+									(code.indexOf("isNotBlank") + 10).toLong(),
 									Look(underline = Underline(Underline.Shape.Dashed, palette.textFaint)),
 								) +
 								Styled(
-									code.indexOf("text.split"),
-									code.indexOf("text.split") + 4,
+									code.indexOf("text.split").toLong(),
+									(code.indexOf("text.split") + 4).toLong(),
 									Look(struck = true),
 								),
 						notes =
 							listOf(
 								Note(
-									wrong,
-									wrong + 5,
+									wrong.toLong(),
+									(wrong + 5).toLong(),
 									"Unresolved reference: cuont",
 									Look(underline = Underline(Underline.Shape.Wavy, palette.danger)),
 								),
 							),
 						inlays =
 							listOf(
-								Inlay(found, ": List<String>"),
-								Inlay(greeting, ": String", tip = "The type the compiler works out."),
-								Inlay(call, "text:"),
+								Inlay(found.toLong(), ": List<String>"),
+								Inlay(greeting.toLong(), ": String", tip = "The type the compiler works out."),
+								Inlay(call.toLong(), "text:"),
 							),
 						marks =
 							listOf(

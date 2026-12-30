@@ -892,7 +892,7 @@ class EditorTest {
 	@Test
 	fun theWheelWithShiftScrollsALineThatIsWiderThanItsRoomAcross() =
 		edited("a line " + "that goes on ".repeat(20) + "\nshort") {
-			fun clicked(): Int {
+			fun clicked(): Long {
 				editor().performMouseInput { click(Offset(200f, 23f)) }
 				waitForIdle()
 
@@ -942,7 +942,7 @@ class EditorTest {
 	@Test
 	fun theWheelScrollsTheText_AndIsLeftAloneWithCtrl() =
 		edited((1..200).joinToString("\n") { "line $it" }) {
-			fun clicked(): Int {
+			fun clicked(): Long {
 				editor().performMouseInput { click(Offset(300f, 100f)) }
 				waitForIdle()
 

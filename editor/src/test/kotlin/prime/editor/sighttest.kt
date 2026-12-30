@@ -34,7 +34,7 @@ class SightTest {
 	}
 
 	/** The row the place [offset] is in, top to bottom. */
-	private fun Staged.row(offset: Int): ClosedFloatingPointRange<Float> =
+	private fun Staged.row(offset: Long): ClosedFloatingPointRange<Float> =
 		top(offset).let { it..it + Stage.LINE }
 
 	@Test
@@ -153,7 +153,7 @@ class SightTest {
 		val onto =
 			decorations(
 				Rope.of(lines),
-				listOf(Styled(third, third + 6, Look(background = Color.Yellow))),
+				listOf(Styled(third.toLong(), (third + 6).toLong(), Look(background = Color.Yellow))),
 			)
 
 		staged(Stage(lines, onto = onto)) {

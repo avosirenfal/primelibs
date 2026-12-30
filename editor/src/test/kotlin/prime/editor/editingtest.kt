@@ -52,7 +52,7 @@ class EditingTest {
 		assertEquals(chosen, stage.controller.selection, what)
 		for (end in listOf(chosen.anchor, chosen.head)) {
 			assertTrue(end in 0..model.length, "$what: $chosen in ${model.length}")
-			assertEquals(end, model.characterAt(end), "$what: $end is inside a character")
+			assertEquals(end.toInt(), model.characterAt(end.toInt()), "$what: $end is inside a character")
 		}
 
 		// What is drawn is the text shown: every piece in sight is its own stretch of it, one after another.
@@ -61,7 +61,11 @@ class EditingTest {
 		for ((index, one) in shown.withIndex()) {
 			val block = one.block
 
-			assertEquals(model.substring(block.from, block.until), block.laid.matter.text, what)
+			assertEquals(
+				model.substring(block.from.toInt(), block.until.toInt()),
+				block.laid.matter.text,
+				what,
+			)
 			if (index > 0 && shown[index - 1].block.piece.line == block.piece.line)
 				assertEquals(shown[index - 1].block.until, block.from, what)
 		}
@@ -158,8 +162,8 @@ class EditingTest {
 							if (random.nextBoolean())
 								decorations(
 									of = stage.rope,
-									styled = listOf(Styled(place(), place() + 5, Look(italic = true))),
-									inlays = listOf(Inlay(place(), "hint")),
+									styled = listOf(Styled(place().toLong(), (place() + 5).toLong(), Look(italic = true))),
+									inlays = listOf(Inlay(place().toLong(), "hint")),
 								)
 							else
 								Decorations.None

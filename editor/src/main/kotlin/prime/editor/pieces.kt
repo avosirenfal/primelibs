@@ -42,13 +42,13 @@ internal data class Piece(
 /** A line of a text: where it begins, how long it is without its line feed, and so how many pieces it is. */
 internal data class Line(
 	val index: Int,
-	val from: Int,
-	val length: Int,
+	val from: Long,
+	val length: Long,
 ) {
-	val until: Int get() = from + length
+	val until: Long get() = from + length
 
 	/** How many pieces it is laid out in: one, unless it is half as long again as a stride or longer. */
-	val pieces: Int get() = ((length + STRIDE / 2) / STRIDE).coerceAtLeast(1)
+	val pieces: Int get() = Math.toIntExact((length + STRIDE / 2) / STRIDE).coerceAtLeast(1)
 }
 
 internal fun Rope.lineAt(index: Int): Line =
@@ -60,13 +60,13 @@ internal fun Rope.lineAt(index: Int): Line =
  * mark where there is no space, or right there where there is neither; and before the character it would
  * otherwise be inside of.
  */
-internal fun Rope.cut(line: Line, index: Int): Int {
+internal fun Rope.cut(line: Line, index: Int): Long {
 	if (index <= 0)
 		return line.from
 	if (index >= line.pieces)
 		return line.until
 
-	val wanted = line.from + index * STRIDE
+	val wanted = line.from + index.toLong() * STRIDE
 	val from = wanted - WINDOW
 	val around = slice(from, minOf(wanted + AFTER, line.until))
 
@@ -94,20 +94,20 @@ private val Char.isMark: Boolean
 	get() = this in ",;{}()[]<>=+-*/&|!?:."
 
 /** From where to where piece [index] of [line] is. */
-internal fun Rope.span(line: Line, index: Int): IntRange =
+internal fun Rope.span(line: Line, index: Int): LongRange =
 	cut(line, index) until cut(line, index + 1)
 
 /**
  * Which piece of [line] the place [offset] of the text is in: the one that begins there, where it is between two.
  */
-internal fun Rope.pieceIn(line: Line, offset: Int): Int {
+internal fun Rope.pieceIn(line: Line, offset: Long): Int {
 	val pieces = line.pieces
 
 	if (pieces == 1)
 		return 0
 
 	// A cut is never after the stride it is the cut of, and less than a window before it.
-	val index = ((offset - line.from) / STRIDE).coerceIn(0, pieces - 1)
+	val index = ((offset - line.from) / STRIDE).coerceIn(0, pieces - 1L).toInt()
 
 	return if (index + 1 < pieces && offset >= cut(line, index + 1))
 		index + 1

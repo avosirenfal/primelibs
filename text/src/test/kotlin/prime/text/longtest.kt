@@ -147,6 +147,8 @@ class LongTest {
 
 		assertEquals("${Long8.line(2)}".take(6) + "\n" + Long8.line(3).take(6), text.selected(selections))
 
+		assertNull(text.selected(Selections.of(Selection(5L, at))))
+
 		val changes = selections.replacing("x")
 
 		assertEquals(listOf(Change(at, at + 6, "x"), Change(at + 32, at + 38, "x")), changes)

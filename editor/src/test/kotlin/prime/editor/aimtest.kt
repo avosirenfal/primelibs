@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class AimTest {
 	private fun Staged.editor() = ui.onNodeWithTag(Stage.TAG)
 
-	private fun Staged.aims(): List<Int?> = stage.aims.toList().also { stage.aims.clear() }
+	private fun Staged.aims(): List<Long?> = stage.aims.toList().also { stage.aims.clear() }
 
 	// Rows are 30 tall under 8 of room, and characters 12 wide after 12 of room.
 	@Test
@@ -29,27 +29,27 @@ class AimTest {
 			// The modifier pressed with the pointer still: the character it is over.
 			editor().performKeyInput { keyDown(Key.CtrlLeft) }
 			ui.waitForIdle()
-			assertEquals(listOf<Int?>(2), aims())
+			assertEquals(listOf<Long?>(2L), aims())
 
 			// Told once for each place, and not again for the same.
 			editor().performMouseInput { moveTo(Offset(41f, 23f)) }
 			editor().performMouseInput { moveTo(Offset(100f, 23f)) }
 			ui.waitForIdle()
-			assertEquals(listOf<Int?>(7), aims())
+			assertEquals(listOf<Long?>(7L), aims())
 
 			// Past the end of a row there is no character.
 			editor().performMouseInput { moveTo(Offset(300f, 53f)) }
 			ui.waitForIdle()
-			assertEquals(listOf<Int?>(null), aims())
+			assertEquals(listOf<Long?>(null), aims())
 
 			editor().performMouseInput { moveTo(Offset(40f, 53f)) }
 			ui.waitForIdle()
-			assertEquals(listOf<Int?>(19), aims())
+			assertEquals(listOf<Long?>(19L), aims())
 
 			// The modifier let go: nothing is aimed at.
 			editor().performKeyInput { keyUp(Key.CtrlLeft) }
 			ui.waitForIdle()
-			assertEquals(listOf<Int?>(null), aims())
+			assertEquals(listOf<Long?>(null), aims())
 		}
 
 	@Test
@@ -58,7 +58,7 @@ class AimTest {
 			fun accented() = drawn().count(palette.accentText, 0 until 400, 0 until 40)
 
 			assertEquals(0, accented())
-			stage.link = 6..9
+			stage.link = 6L..9L
 			ui.waitForIdle()
 			// Its letters and the line under it.
 			assertTrue(accented() > 40, "the link is drawn in the accent")

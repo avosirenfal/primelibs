@@ -218,8 +218,8 @@ sealed interface EditorEvent {
 	 * a letter, or a character rubbed out after another, where the caret was left, with no pause.
 	 */
 	data class Replaced(
-		val from: Int,
-		val until: Int,
+		val from: Long,
+		val until: Long,
 		val text: String,
 		val joined: Boolean,
 		val selection: Selection,
@@ -308,7 +308,7 @@ class EditorController {
 	/** What was asked for since the editor last looked. Whoever draws the editor takes them ([taken]). */
 	private var selecting: Selections? = null
 	private var editing: List<Change>? = null
-	private var revealing: Int? = null
+	private var revealing: Long? = null
 	private var lining: Int? = null
 	private var focusing = false
 
@@ -350,7 +350,7 @@ class EditorController {
 	 * [offset] of the text scrolled to, where it is not in sight: to a third of the way down what is seen, with
 	 * what comes before it above. The caret stays where it is. The place is of the text the editor is next given.
 	 */
-	fun reveal(offset: Int) {
+	fun reveal(offset: Long) {
 		revealing = offset
 		lining = null
 		asked++
@@ -372,7 +372,7 @@ class EditorController {
 	 * again when the text is scrolled or changed: what is shown at the caret (a list of what could be written
 	 * there) is placed by this.
 	 */
-	fun box(offset: Int): Rect? =
+	fun box(offset: Long): Rect? =
 		shown?.view?.let { view ->
 			if (view.height > 0f)
 				view.box(Caret(offset.coerceIn(0, view.text.length)))
@@ -448,7 +448,7 @@ class EditorController {
 	internal class Asked(
 		val select: Selections?,
 		val edit: List<Change>?,
-		val reveal: Int?,
+		val reveal: Long?,
 		val line: Int?,
 		val focus: Boolean,
 	)
@@ -524,9 +524,9 @@ fun Editor(
 	style: TextStyle = LocalType.current.mono,
 	enabled: Boolean = true,
 	onKey: (KeyEvent) -> Boolean = { false },
-	onFollow: ((offset: Int) -> Unit)? = null,
-	onAim: ((offset: Int?) -> Unit)? = null,
-	link: IntRange? = null,
+	onFollow: ((offset: Long) -> Unit)? = null,
+	onAim: ((offset: Long?) -> Unit)? = null,
+	link: LongRange? = null,
 	fit: Boolean = false,
 ) {
 	val following by rememberUpdatedState(onFollow)

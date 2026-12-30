@@ -36,7 +36,7 @@ private data class Strip(
 	/** What of it is selected, of each range that selects any of it: past its end, where the range goes on after it. */
 	val chosen: List<IntRange>,
 	/** The carets that are lit and in this piece. */
-	val carets: List<Caret>,
+	val carets: List<Within>,
 	/** Whether the band behind the caret's line is behind it. */
 	val banded: Boolean,
 	/** The number beside it, where it is its line's first piece and lines are numbered, and whether it is the caret's. */
@@ -109,16 +109,11 @@ internal class Sight private constructor(
 						block.laid,
 						block.runs
 							.filter { it.look.paints }
-							.map { Stretch(it.from - block.from, it.until - block.from, it.look) },
+							.map { Stretch(block.into(it.from), block.into(it.until), it.look) },
 						chosen.ranges
 							.filter { !it.isEmpty && it.from <= block.until && it.until > block.from }
-							.map {
-								maxOf(
-									it.from,
-									block.from,
-								) - block.from..minOf(it.until, block.until + 1) - block.from
-							},
-						holding[shown].orEmpty().map { Caret(it.offset - block.from, it.leaning) },
+							.map { block.into(maxOf(it.from, block.from))..block.into(it.until) },
+						holding[shown].orEmpty().map(block::within),
 						view.band && primary.isEmpty && line == head,
 						(line to (line == head)).takeIf { view.numbers && block.piece.index == 0 },
 					)

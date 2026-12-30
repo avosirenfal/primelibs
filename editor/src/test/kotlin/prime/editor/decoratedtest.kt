@@ -70,7 +70,7 @@ class DecoratedTest {
 				Triple(19, 20, Look(background = blue, weight = FontWeight.Bold)),
 				Triple(20, 30, heavy),
 			),
-			runs.map { Triple(it.from, it.until, it.look) },
+			runs.map { Triple(it.from.toInt(), it.until.toInt(), it.look) },
 		)
 		assertEquals(emptyList<Run>(), resolved(0, 10, emptyList()))
 	}
@@ -87,8 +87,8 @@ class DecoratedTest {
 				onto =
 					decorations(
 						// A straight green line under more than the note is about; the note's wavy red one is over it.
-						styled = listOf(Styled(4, text.length, Look(underline = Underline(color = green)))),
-						notes = listOf(Note(wrong, wrong + 5, "Unresolved reference: cuont", wavy)),
+						styled = listOf(Styled(4, text.length.toLong(), Look(underline = Underline(color = green)))),
+						notes = listOf(Note(wrong.toLong(), (wrong + 5).toLong(), "Unresolved reference: cuont", wavy)),
 					),
 			),
 		) {
@@ -127,7 +127,7 @@ class DecoratedTest {
 		val onto =
 			decorations(
 				of = rope,
-				notes = listOf(Note(wrong, wrong + 5, "Unresolved reference: cuont")),
+				notes = listOf(Note(wrong.toLong(), (wrong + 5).toLong(), "Unresolved reference: cuont")),
 				inlays = listOf(Inlay(5, ": Int", tip = "The type worked out.")),
 			)
 
@@ -423,10 +423,10 @@ class DecoratedTest {
 			val comment = line.indexOf("//")
 
 			listOf(
-				Styled(from, from + 3, Look(color = keyword, background = behind, underline = under)),
+				Styled(from.toLong(), (from + 3).toLong(), Look(color = keyword, background = behind, underline = under)),
 				Styled(
-					from + comment,
-					from + line.length,
+					(from + comment).toLong(),
+					(from + line.length).toLong(),
 					Look(color = Color(0xFF8C8C8C), italic = true.takeIf { slanted(index) }),
 				),
 			).also { from += line.length + 1 }

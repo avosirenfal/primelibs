@@ -255,9 +255,14 @@ fun Rope.changed(changes: List<Change>): Rope {
 	return changes.foldRight(this) { change, text -> text.changed(change) }
 }
 
-/** What each range of [selections] selects in this text, a line each: what copying several ranges copies. */
-fun Rope.selected(selections: Selections): String =
-	selections.ranges.joinToString("\n") { slice(it.from, it.until) }
+/**
+ * What each range of [selections] selects in this text, a line each: what copying several ranges copies. Null
+ * where that is more than a string holds.
+ */
+fun Rope.selected(selections: Selections): String? =
+	selections.ranges
+		.takeIf { ranges -> ranges.sumOf { it.until - it.from + 1 } - 1 <= Int.MAX_VALUE }
+		?.joinToString("\n") { slice(it.from, it.until) }
 
 /**
  * Where [sought] next begins in this text at or after [from]; less than nothing where it does not. Read a stretch

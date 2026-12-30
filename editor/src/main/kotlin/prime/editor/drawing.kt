@@ -285,7 +285,7 @@ private fun DrawScope.chip(chip: Chip, gap: Rect, setting: Setting, tones: Tones
 	val left = floor(gap.left + setting.margin)
 	val wide = ceil(gap.width - 2 * setting.margin)
 	val round = CornerRadius(Radius.small.toPx())
-	val ground = chip.inlay.look.background
+	val ground = chip.hint.look.background
 
 	drawRoundRect(
 		if (ground.isSpecified) ground else tones.chip,

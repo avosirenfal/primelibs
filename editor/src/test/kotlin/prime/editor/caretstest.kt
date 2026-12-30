@@ -38,7 +38,7 @@ class CaretsTest {
 	private fun carets(vararg at: Int): Selections = Selections.of(at.map { Selection(it) })
 
 	private fun Staged.chosen(): List<Pair<Int, Int>> =
-		ui.runOnIdle { editing.selections.ranges.map { it.anchor to it.head } }
+		ui.runOnIdle { editing.selections.ranges.map { it.anchor.toInt() to it.head.toInt() } }
 
 	private fun Staged.text(): String = ui.runOnIdle { stage.rope.toString() }
 

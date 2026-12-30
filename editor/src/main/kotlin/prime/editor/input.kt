@@ -306,7 +306,7 @@ private const val REACH = 2f
  */
 internal fun Modifier.pointed(
 	editing: Editing,
-	follow: () -> ((Int) -> Unit)?,
+	follow: () -> ((Long) -> Unit)?,
 	focus: () -> Unit,
 ): Modifier =
 	pointerInput(editing) {
@@ -455,17 +455,17 @@ internal class Aim {
 	private var held = false
 
 	/** The place aimed at, as it was last told: none, where the modifier is not held or the pointer is on no character. */
-	var at: Int? by mutableStateOf(null)
+	var at: Long? by mutableStateOf(null)
 		private set
 
 	/** The pointer is at [pointer] (nowhere over the text, where null), with the primary modifier [held] or not. */
-	fun pointed(view: View, pointer: Offset?, held: Boolean, tell: ((Int?) -> Unit)?) {
+	fun pointed(view: View, pointer: Offset?, held: Boolean, tell: ((Long?) -> Unit)?) {
 		this.pointer = pointer
 		keyed(view, held, tell)
 	}
 
 	/** The primary modifier is [held] or not, with the pointer where it was. */
-	fun keyed(view: View, held: Boolean, tell: ((Int?) -> Unit)?) {
+	fun keyed(view: View, held: Boolean, tell: ((Long?) -> Unit)?) {
 		this.held = held
 
 		val now = pointer?.takeIf { held && tell != null }?.let(view::over)
@@ -501,7 +501,7 @@ private fun primaryAfter(event: KeyEvent): Boolean =
 internal fun Modifier.aimed(
 	view: View,
 	aim: Aim,
-	tell: () -> ((Int?) -> Unit)?,
+	tell: () -> ((Long?) -> Unit)?,
 ): Modifier =
 	pointerInput(view) {
 		awaitPointerEventScope {
