@@ -34,10 +34,43 @@ private sealed interface Node {
 
 private class Leaf(
 	val text: String,
+	override val feeds: Int,
 ) : Node {
+	constructor(text: String) : this(text, text.count { it == '\n' })
+
 	override val chars: Int get() = text.length
-	override val feeds: Int = text.count { it == '\n' }
 	override val height: Int get() = 0
+}
+
+/**
+ * A short piece of a text to be made all at once ([Rope.of]): no longer than a leaf may be, with how many line
+ * feeds it has, which whoever read it counted as it was read.
+ */
+class Piece(
+	val text: String,
+	val feeds: Int,
+) {
+	init {
+		require(text.length <= LEAF) {
+			"a piece of ${text.length} code units is longer than a leaf"
+		}
+	}
+
+	companion object {
+		/** How long the pieces of a text made all at once are best cut: with room to be typed into. */
+		const val LENGTH = CUT
+	}
+}
+
+/** [leaves], in their order, as a tree: as many levels of branches over them as it takes to have one at the top. */
+private fun raised(leaves: List<Node>): Node {
+	var level = leaves
+
+	while (level.size > 1)
+		// Each a list of its own: the one chunking hands over is used again for the next.
+		level = level.chunked(FAN) { Branch(it.toList()) }
+
+	return level[0]
 }
 
 private class Branch(
@@ -102,16 +135,11 @@ private fun built(text: CharSequence): Node {
 	if (text.length <= LEAF)
 		return Leaf(text.toString())
 
-	var level: List<Node> =
+	return raised(
 		(0 until text.length step CUT).map {
 			Leaf(text.substring(it, minOf(it + CUT, text.length)))
-		}
-
-	while (level.size > 1)
-		// Each a list of its own: the one chunking hands over is used again for the next.
-		level = level.chunked(FAN) { Branch(it.toList()) }
-
-	return level[0]
+		},
+	)
 }
 
 /** [nodes], all as high as each other, as one node: none where there are none. */
@@ -499,6 +527,20 @@ class Rope private constructor(
 				EMPTY
 			else
 				Rope(built(text))
+
+		/**
+		 * [pieces], in their order, as one text, made all at once: what a long text read a piece at a time, on
+		 * as many threads as read it, is made of, in the time it takes to count the pieces.
+		 */
+		fun of(pieces: List<Piece>): Rope =
+			pieces
+				.filter { it.text.isNotEmpty() }
+				.let { read ->
+					if (read.isEmpty())
+						EMPTY
+					else
+						Rope(raised(read.map { Leaf(it.text, it.feeds) }))
+				}
 
 		/** A tree to keep: with no branch at its top that has one child alone. */
 		private fun settled(node: Node?): Node {
