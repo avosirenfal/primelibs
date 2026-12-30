@@ -2,6 +2,7 @@ package prime.text
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -43,7 +44,8 @@ class LongTest {
 	fun itIsAsLongAsItIs_AndHasTheLinesItHas() {
 		assertEquals(1L shl 33, text.length)
 		assertEquals((1 shl 28) + 1, text.lines)
-		assertEquals("a text of ${1L shl 33} code units", text.toString())
+		assertNull(text.whole())
+		assertThrows(IllegalStateException::class.java) { text.toString() }
 	}
 
 	@Test
@@ -138,6 +140,22 @@ class LongTest {
 			assertEquals(-1L, placed.find("NEEDLE", placed.length - 200_000))
 			assertEquals(edge + 100, placed.find("", edge + 100))
 		}
+	}
+
+	@Test
+	fun aCharacterIsLookedForAlongItEitherWay() {
+		val edge = 1L shl 32
+		val marked = text.replaced(edge + 5, edge + 6, "#").replaced(edge - 200_000, edge - 199_999, "#")
+
+		assertEquals(edge + 5, marked.firstFrom(edge - 199_999) { it == '#' })
+		assertEquals(edge - 200_000, marked.firstFrom(edge - 300_000) { it == '#' })
+		assertNull(marked.firstFrom(edge - 199_999, edge + 5) { it == '#' })
+		assertEquals(edge - 200_000, marked.lastBefore(edge + 5) { it == '#' })
+		assertEquals(edge + 5, marked.lastBefore(edge + 100_000) { it == '#' })
+		assertNull(marked.lastBefore(edge + 5, edge - 199_999) { it == '#' })
+		assertEquals('#', marked.getOrNull(edge + 5))
+		assertNull(marked.getOrNull(marked.length))
+		assertNull(marked.getOrNull(-1))
 	}
 
 	@Test

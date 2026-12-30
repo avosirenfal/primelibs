@@ -435,6 +435,13 @@ class Rope private constructor(
 	/** The character at [index], counted as a string counts: for a place found in one. */
 	operator fun get(index: Int): Char = get(index.toLong())
 
+	/** The character at [index]: none, where that is outside the text. */
+	fun getOrNull(index: Long): Char? =
+		if (index in 0 until length)
+			get(index)
+		else
+			null
+
 	/**
 	 * What is from [from] to [until], read where it is: for whatever reads a text as a `CharSequence`, whose places
 	 * are counted from [from] and in an `Int`, so it is no longer than that counts. A text is sought through, or
@@ -656,12 +663,20 @@ class Rope private constructor(
 		(slice(0, minOf(length, SAMPLED)) + slice(maxOf(length - SAMPLED, 0), length))
 			.hashCode() * 31 + length.hashCode()
 
-	/** The whole text, where a string holds it; how long it is, where none does. */
-	override fun toString(): String =
+	/** The whole text as a string: null where it is more than a string holds. */
+	fun whole(): String? =
 		if (length <= Int.MAX_VALUE)
 			slice(0, length)
 		else
-			"a text of $length code units"
+			null
+
+	/**
+	 * The whole text. One longer than a string holds has no string to be, which is said and not answered with
+	 * something that is not the text: whoever may be given such a text asks for it [whole], or reads it a stretch
+	 * at a time ([chars], [slice]).
+	 */
+	override fun toString(): String =
+		whole() ?: throw IllegalStateException("a text of $length code units is more than a string holds")
 
 	companion object {
 		private const val SAMPLED = 32L
@@ -700,4 +715,49 @@ class Rope private constructor(
 			return top
 		}
 	}
+}
+
+/** How much of a text is read at a time by what looks along it for a character ([firstFrom], [lastBefore]). */
+const val ALONG: Long = 1L shl 16
+
+/**
+ * The first place at or after [from], and before [until], whose character [found] says is the one: null, where
+ * there is none. The text is read along a stretch at a time, where it is, so that this costs what reading a
+ * string along costs, however long the text and wherever in it this looks.
+ */
+inline fun Rope.firstFrom(from: Long, until: Long = length, found: (Char) -> Boolean): Long? {
+	val end = until.coerceAtMost(length)
+	var base = from.coerceAtLeast(0)
+
+	while (base < end) {
+		val read = chars(base, minOf(end, base + ALONG))
+
+		for (index in 0 until read.length)
+			if (found(read[index]))
+				return base + index
+		base += read.length
+	}
+
+	return null
+}
+
+/**
+ * The last place before [until], and at or after [from], whose character [found] says is the one: null, where
+ * there is none. Read along backwards as [firstFrom] reads forwards.
+ */
+inline fun Rope.lastBefore(until: Long, from: Long = 0, found: (Char) -> Boolean): Long? {
+	val start = from.coerceAtLeast(0)
+	var end = until.coerceAtMost(length)
+
+	while (end > start) {
+		val base = maxOf(start, end - ALONG)
+		val read = chars(base, end)
+
+		for (index in read.length - 1 downTo 0)
+			if (found(read[index]))
+				return base + index
+		end = base
+	}
+
+	return null
 }
