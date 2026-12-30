@@ -27,14 +27,14 @@ class DecorationsTest {
 		val random = Random(3)
 		val all =
 			List(2_000) {
-				val from = random.nextInt(0, 100_000)
+				val from = random.nextLong(0, 100_000)
 
 				Styled(from, from + random.nextInt(1, if (it % 50 == 0) 50_000 else 40), red)
 			}
 		val kept = decorations(styled = all)
 
 		repeat(300) {
-			val from = random.nextInt(0, 100_000)
+			val from = random.nextLong(0, 100_000)
 			val until = from + random.nextInt(1, 500)
 
 			assertEquals(
@@ -58,8 +58,8 @@ class DecorationsTest {
 		assertEquals(listOf("missing"), kept.notes(12, 12).map { it.text })
 		assertEquals(listOf("missing"), kept.notes(10, 14).map { it.text })
 		assertEquals(emptyList<Note>(), kept.notes(9, 11))
-		assertEquals(listOf(0, 9), kept.inlays(0, 9).map { it.at })
-		assertEquals(listOf(9), kept.inlays(9, 9).map { it.at })
+		assertEquals(listOf(0L, 9L), kept.inlays(0, 9).map { it.at })
+		assertEquals(listOf(9L), kept.inlays(9, 9).map { it.at })
 		assertEquals(emptyList<Inlay>(), kept.inlays(1, 8))
 		assertEquals(listOf(Edit.Added), kept.marks(4, 6).map { it.edit })
 		assertEquals(listOf(Edit.Removed), kept.marks(7, 8).map { it.edit })
@@ -104,7 +104,7 @@ class DecorationsTest {
 		)
 		assertEquals(listOf(Styled(4, 10, red)), moved.styled(6, 8))
 		assertEquals(listOf(Note(4, 10, "unused")), moved.notes(7, 7))
-		assertEquals(listOf(10, 16), moved.inlays(0, after.length).map { it.at })
+		assertEquals(listOf(10L, 16L), moved.inlays(0, after.length).map { it.at })
 		assertEquals(
 			listOf(LineMark(1, 2, Edit.Modified), LineMark(2, 2, Edit.Removed)),
 			moved.marks(1, 2),
@@ -118,7 +118,7 @@ class DecorationsTest {
 			listOf(LineMark(2, 3, Edit.Modified), LineMark(3, 3, Edit.Removed)),
 			down.marks(0, 9),
 		)
-		assertEquals(listOf(8, 15), down.inlays(0, 99).map { it.at })
+		assertEquals(listOf(8L, 15L), down.inlays(0, 99).map { it.at })
 
 		// A word and more taken out: what was all inside is gone, what was partly inside is what is left of it.
 		val cut = Change(2, 12, "")
@@ -126,7 +126,7 @@ class DecorationsTest {
 
 		assertEquals(listOf(Styled(0, 2, bold), Styled(2, 3, red)), less.styled(0, 99))
 		assertEquals(emptyList<Note>(), less.notes(0, 1))
-		assertEquals(listOf(4), less.inlays(0, 99).map { it.at })
+		assertEquals(listOf(4L), less.inlays(0, 99).map { it.at })
 	}
 
 	@Test

@@ -247,7 +247,7 @@ private class Told(
 )
 
 /** Whether a stretch [from] to [until] shares something with [start] to [end]; an empty asking by touching. */
-private fun overlaps(from: Int, until: Int, start: Int, end: Int): Boolean =
+private fun overlaps(from: Long, until: Long, start: Long, end: Long): Boolean =
 	(from < end && until > start) || (start == end && from <= end && until >= start)
 
 /**
@@ -388,7 +388,7 @@ class Highlighted<S : Any> private constructor(
 		}
 
 	/** The tokens of [line], which is from [from] to [until] of the text: none where it is not read, or too long. */
-	private fun tokens(line: Int, from: Int, until: Int): List<Token> {
+	private fun tokens(line: Int, from: Long, until: Long): List<Token> {
 		val slot = line % REMEMBERED
 
 		told.get(slot)?.takeIf { it.line == line }?.let { return it.tokens }
@@ -406,7 +406,7 @@ class Highlighted<S : Any> private constructor(
 	}
 
 	/** What [make] makes of each token that overlaps [from] to [until], given where its line begins. */
-	private inline fun <T> found(from: Int, until: Int, make: (Int, Token) -> T?): List<T> {
+	private inline fun <T> found(from: Long, until: Long, make: (Long, Token) -> T?): List<T> {
 		val start = from.coerceIn(0, text.length)
 		val end = until.coerceIn(start, text.length)
 		val found = ArrayList<T>()
@@ -422,14 +422,14 @@ class Highlighted<S : Any> private constructor(
 		return found
 	}
 
-	override fun styled(from: Int, until: Int): List<Styled> =
+	override fun styled(from: Long, until: Long): List<Styled> =
 		found(from, until) { begun, token ->
 			theme[token.kind].takeIf { it != Look.None }?.let {
 				Styled(begun + token.from, begun + token.until, it)
 			}
 		}
 
-	override fun notes(from: Int, until: Int): List<Note> =
+	override fun notes(from: Long, until: Long): List<Note> =
 		found(from, until) { begun, token ->
 			token.message?.let {
 				Note(begun + token.from, begun + token.until, it, theme[Kind.Invalid])

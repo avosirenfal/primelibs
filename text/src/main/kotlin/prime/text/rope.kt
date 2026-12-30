@@ -332,6 +332,20 @@ private fun shared(left: Node, right: Node, backward: Boolean): Long {
 	}
 }
 
+/**
+ * Where two texts differ: what was from [from] to [until] of the one is [put] code units of the other, from [from]
+ * of it.
+ */
+@Immutable
+data class Differing(
+	val from: Long,
+	val until: Long,
+	val put: Long,
+) {
+	/** How much longer the other text is. */
+	val grown: Long get() = put - (until - from)
+}
+
 /** A leaf of a rope and where in the rope it begins. */
 internal class Held(
 	val text: String,
@@ -597,11 +611,11 @@ class Rope private constructor(
 	operator fun plus(text: Rope): Rope = replaced(length, length, text)
 
 	/**
-	 * The least change that makes this into [after]: what is between the longest beginning and the longest end the
-	 * two share, neither edge of it inside a character of two code units. Null where they are the same text. What
-	 * it puts in is a string, so two texts that differ by more than a string holds have no such change.
+	 * Where this and [after] differ: what is between the longest beginning and the longest end the two share,
+	 * neither edge of it inside a character of two code units. Null where they are the same text. It is found
+	 * without reading what they share, where one was made from the other.
 	 */
-	fun differing(after: Rope): Change? {
+	fun differs(after: Rope): Differing? {
 		if (root === after.root)
 			return null
 
@@ -618,8 +632,16 @@ class Rope private constructor(
 		if (end > 0 && this[length - end].isLowSurrogate())
 			end--
 
-		return Change(start, length - end, after.slice(start, after.length - end))
+		return Differing(start, length - end, after.length - end - start)
 	}
+
+	/**
+	 * The least change that makes this into [after] ([differs]), or null where they are the same text. What a change
+	 * puts in is a string: two texts that differ by more than a string holds have no such change, which is said
+	 * and not made wrongly. Whoever only asks where they differ asks [differs].
+	 */
+	fun differing(after: Rope): Change? =
+		differs(after)?.let { Change(it.from, it.until, after.slice(it.from, it.from + it.put)) }
 
 	/** Whether this is the same text as [other]. */
 	override fun equals(other: Any?): Boolean =

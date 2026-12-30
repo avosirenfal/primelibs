@@ -72,16 +72,16 @@ data class Look(
 /** The text from [from] to [until] looks as [look] says. */
 @Immutable
 data class Styled(
-	val from: Int,
-	val until: Int,
+	val from: Long,
+	val until: Long,
 	val look: Look,
 )
 
 /** Something said of the text from [from] to [until], shown when the pointer rests on it. */
 @Immutable
 data class Note(
-	val from: Int,
-	val until: Int,
+	val from: Long,
+	val until: Long,
 	val text: String,
 	/** How what it is about looks: a wavy line under an error, say. */
 	val look: Look = Look.None,
@@ -90,7 +90,7 @@ data class Note(
 /** [text] drawn before the character at [at], as if it were written there. It is not in the text. */
 @Immutable
 data class Inlay(
-	val at: Int,
+	val at: Long,
 	val text: String,
 	val look: Look = Look.None,
 	/** What is said when the pointer rests on it. */
@@ -121,13 +121,13 @@ interface Decorations {
 	val of: Rope? get() = null
 
 	/** The looks of whatever overlaps [from] to [until]. */
-	fun styled(from: Int, until: Int): List<Styled> = emptyList()
+	fun styled(from: Long, until: Long): List<Styled> = emptyList()
 
 	/** The notes on whatever overlaps [from] to [until]; one on nothing at all (an empty stretch) where it is at. */
-	fun notes(from: Int, until: Int): List<Note> = emptyList()
+	fun notes(from: Long, until: Long): List<Note> = emptyList()
 
 	/** The hints at places from [from] to [until], both among them. */
-	fun inlays(from: Int, until: Int): List<Inlay> = emptyList()
+	fun inlays(from: Long, until: Long): List<Inlay> = emptyList()
 
 	/** The marks on lines from [line] to [until], and of lines taken out before any of those or before [until]. */
 	fun marks(line: Int, until: Int): List<LineMark> = emptyList()
@@ -151,13 +151,13 @@ private class Layered(
 	/** The text both were made for, where that is one text: each is of its own otherwise ([through]). */
 	override val of: Rope? get() = over.of.takeIf { it == under.of }
 
-	override fun styled(from: Int, until: Int) =
+	override fun styled(from: Long, until: Long) =
 		under.styled(from, until) + over.styled(from, until)
 
-	override fun notes(from: Int, until: Int) =
+	override fun notes(from: Long, until: Long) =
 		under.notes(from, until) + over.notes(from, until)
 
-	override fun inlays(from: Int, until: Int) =
+	override fun inlays(from: Long, until: Long) =
 		(under.inlays(from, until) + over.inlays(from, until)).sortedBy { it.at }
 
 	override fun marks(line: Int, until: Int) =
@@ -170,25 +170,27 @@ private class Layered(
  */
 private class Stretches<T>(
 	given: List<T>,
-	val from: (T) -> Int,
-	val until: (T) -> Int,
+	from: (T) -> Long,
+	until: (T) -> Long,
 ) {
 	val all: List<T> = given.sortedBy(from)
 
-	/** The furthest end of any stretch up to and including each. */
-	private val reach = IntArray(all.size)
+	/** Where each begins and ends, and the furthest end of any up to and including each. */
+	private val starts = LongArray(all.size) { from(all[it]) }
+	private val ends = LongArray(all.size) { until(all[it]) }
+	private val reach = LongArray(all.size)
 
 	init {
-		var furthest = Int.MIN_VALUE
+		var furthest = Long.MIN_VALUE
 
 		for (index in all.indices) {
-			furthest = maxOf(furthest, until(all[index]))
+			furthest = maxOf(furthest, ends[index])
 			reach[index] = furthest
 		}
 	}
 
 	/** The first stretch that reaches [place] or past it. */
-	private fun reaching(place: Int): Int {
+	private fun reaching(place: Long): Int {
 		var low = 0
 		var high = all.size
 
@@ -205,18 +207,18 @@ private class Stretches<T>(
 	}
 
 	/** Those that share something with [start] to [end]; an empty stretch, or an empty asking, by touching. */
-	fun within(start: Int, end: Int): List<T> {
+	fun within(start: Long, end: Long): List<T> {
 		val found = ArrayList<T>()
 		var index = reaching(start)
 
-		while (index < all.size && from(all[index]) <= end) {
-			val one = all[index]
-			val overlaps = from(one) < end && until(one) > start
-			val touches =
-				(from(one) == until(one) || start == end) && from(one) <= end && until(one) >= start
+		while (index < all.size && starts[index] <= end) {
+			val from = starts[index]
+			val until = ends[index]
+			val overlaps = from < end && until > start
+			val touches = (from == until || start == end) && from <= end && until >= start
 
 			if (overlaps || touches)
-				found += one
+				found += all[index]
 			index++
 		}
 
@@ -224,12 +226,12 @@ private class Stretches<T>(
 	}
 
 	/** Those whose stretch, both ends among it, holds something of [start] to [end], both among it. */
-	fun touching(start: Int, end: Int): List<T> {
+	fun touching(start: Long, end: Long): List<T> {
 		val found = ArrayList<T>()
 		var index = reaching(start)
 
-		while (index < all.size && from(all[index]) <= end) {
-			if (until(all[index]) >= start)
+		while (index < all.size && starts[index] <= end) {
+			if (ends[index] >= start)
 				found += all[index]
 			index++
 		}
@@ -249,15 +251,15 @@ private class Listed(
 		Stretches(styled.filter { it.until > it.from }, Styled::from, Styled::until)
 	private val notes = Stretches(notes, Note::from, Note::until)
 	private val inlays = Stretches(inlays, Inlay::at, Inlay::at)
-	private val marks = Stretches(marks, LineMark::line, LineMark::until)
+	private val marks = Stretches(marks, { it.line.toLong() }, { it.until.toLong() })
 
-	override fun styled(from: Int, until: Int) = styled.within(from, until)
+	override fun styled(from: Long, until: Long) = styled.within(from, until)
 
-	override fun notes(from: Int, until: Int) = notes.within(from, until)
+	override fun notes(from: Long, until: Long) = notes.within(from, until)
 
-	override fun inlays(from: Int, until: Int) = inlays.touching(from, until)
+	override fun inlays(from: Long, until: Long) = inlays.touching(from, until)
 
-	override fun marks(line: Int, until: Int) = marks.within(line, until)
+	override fun marks(line: Int, until: Int) = marks.within(line.toLong(), until.toLong())
 }
 
 /** Decorations that are lists: each in any order, of a text of any length, found by where they are. */
@@ -284,10 +286,10 @@ private class Moved(
 	val put: Int,
 	override val of: Rope,
 ) : Decorations {
-	private val after: Int get() = change.from + change.text.length
+	private val after: Long get() = change.from + change.text.length
 
 	/** Where a place of the text after was in the text before: an end of what was replaced, from inside what is new. */
-	private fun was(place: Int, end: Boolean): Int =
+	private fun was(place: Long, end: Boolean): Long =
 		when {
 			place <= change.from -> place
 			place >= after -> place - change.grown
@@ -295,7 +297,7 @@ private class Moved(
 		}
 
 	/** A stretch of the text before, in the text after: none, where all of it was replaced. */
-	private fun <T> carried(from: Int, until: Int, make: (Int, Int) -> T): T? {
+	private fun <T> carried(from: Long, until: Long, make: (Long, Long) -> T): T? {
 		val start =
 			if (from <= change.from)
 				from
@@ -314,18 +316,18 @@ private class Moved(
 			null
 	}
 
-	override fun styled(from: Int, until: Int) =
+	override fun styled(from: Long, until: Long) =
 		before.styled(was(from, false), was(until, true)).mapNotNull {
 			carried(it.from, it.until) { start, end -> it.copy(from = start, until = end) }
 				?.takeIf { moved -> moved.from < until && moved.until > from }
 		}
 
-	override fun notes(from: Int, until: Int) =
+	override fun notes(from: Long, until: Long) =
 		before.notes(was(from, false), was(until, true)).mapNotNull {
 			carried(it.from, it.until) { start, end -> it.copy(from = start, until = end) }
 		}
 
-	override fun inlays(from: Int, until: Int) =
+	override fun inlays(from: Long, until: Long) =
 		before
 			.inlays(was(from, false), was(until, true))
 			// A hint inside what was replaced has nothing left to be a hint about.

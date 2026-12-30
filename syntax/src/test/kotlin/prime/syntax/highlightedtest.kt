@@ -19,7 +19,7 @@ class HighlightedTest {
 		Highlighted(text, Kotlin, theme).further()
 
 	/** Everything drawn onto the first [until] code units of what [this] decorates. */
-	private fun Decorations.all(until: Int): Pair<List<Styled>, List<Note>> =
+	private fun Decorations.all(until: Long): Pair<List<Styled>, List<Note>> =
 		styled(0, until) to notes(0, until)
 
 	@Test

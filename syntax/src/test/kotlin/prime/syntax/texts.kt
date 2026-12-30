@@ -81,8 +81,8 @@ private val TYPED =
 		listOf("\n\n", "a\n/* b\nc */\n", "val s = \"\"\"\n", "#")
 
 /** A change someone might make to a text [length] long, anywhere in it: something typed, or something taken out. */
-internal fun typed(length: Int, random: Random): Triple<Int, Int, String> {
-	val at = random.nextInt(0, length + 1)
+internal fun typed(length: Long, random: Random): Triple<Long, Long, String> {
+	val at = random.nextLong(0, length + 1)
 
 	return if (random.nextInt(4) == 0)
 		Triple(at, minOf(length, at + random.nextInt(1, 30)), "")

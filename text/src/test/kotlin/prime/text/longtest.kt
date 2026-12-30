@@ -118,6 +118,14 @@ class LongTest {
 		assertEquals(text.length - (until - from), cut.length)
 		assertEquals(Long8.slice(990, 1000) + Long8.slice(until, until + 10), cut.slice(990, 1010))
 		assertEquals(-(until - from), Change(from, until, "").grown)
+		assertEquals(cut, text.changed(requireNotNull(text.differing(cut))))
+
+		// Put back, it is more than a change holds: where they differ is said all the same.
+		val back = requireNotNull(cut.differs(text))
+
+		assertEquals(until - from, back.grown)
+		assertEquals(back.from, back.until)
+		assertEquals(text, cut.replaced(back.from, back.until, text.replaced(back.from + back.put, text.length, "").replaced(0, back.from, "")))
 	}
 
 	@Test
