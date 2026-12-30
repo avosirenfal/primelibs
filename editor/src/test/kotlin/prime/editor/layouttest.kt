@@ -395,7 +395,8 @@ class LayoutTest {
 				val start = text.indexOf(hebrew)
 				val whole = block.boxes(start.toLong(), (start + hebrew.length).toLong())
 				val halves =
-					block.boxes(start.toLong(), (start + 4).toLong()) + block.boxes((start + 4).toLong(), (start + hebrew.length).toLong())
+					block.boxes(start.toLong(), (start + 4).toLong()) +
+						block.boxes((start + 4).toLong(), (start + hebrew.length).toLong())
 
 				fun wide(boxes: List<androidx.compose.ui.geometry.Rect>) =
 					boxes
@@ -412,7 +413,8 @@ class LayoutTest {
 				)
 				// Written right to left: its first character is at its right.
 				assertTrue(
-					block.boxes(start.toLong(), (start + 1).toLong())[0].left > block.boxes((start + 3).toLong(), (start + 4).toLong())[0].left,
+					block.boxes(start.toLong(), (start + 1).toLong())[0].left >
+						block.boxes((start + 3).toLong(), (start + 4).toLong())[0].left,
 				)
 			}
 	}
@@ -426,7 +428,11 @@ class LayoutTest {
 		val onto =
 			decorations(
 				of = rope,
-				inlays = listOf(Inlay(5, ": Int"), Inlay(call.toLong(), "name:", tip = "The parameter.")),
+				inlays =
+					listOf(
+						Inlay(5, ": Int"),
+						Inlay(call.toLong(), "name:", tip = "The parameter."),
+					),
 			)
 
 		for (wrap in listOf(true, false))

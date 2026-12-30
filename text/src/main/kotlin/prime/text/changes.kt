@@ -17,7 +17,11 @@ data class Change(
 	val text: String,
 ) {
 	/** A change whose places were counted in a string, as an `Int` counts. */
-	constructor(from: Int, until: Int, text: String) : this(from.toLong(), until.toLong(), text)
+	constructor(
+		from: Int,
+		until: Int,
+		text: String,
+	) : this(from.toLong(), until.toLong(), text)
 
 	init {
 		require(from in 0..until) { "$from..$until is no stretch of a text" }

@@ -370,7 +370,9 @@ private class Window(
 			throw IndexOutOfBoundsException("$index of $length")
 
 		val at = from + index
-		val leaf = held?.takeIf { at >= it.begins && at - it.begins < it.text.length } ?: rope.holding(at).also { held = it }
+		val leaf =
+			held?.takeIf { at >= it.begins && at - it.begins < it.text.length }
+				?: rope.holding(at).also { held = it }
 
 		return leaf.text[(at - leaf.begins).toInt()]
 	}
@@ -471,7 +473,10 @@ class Rope private constructor(
 		if (until - from > Int.MAX_VALUE)
 			throw Overlong(until - from)
 
-		return StringBuilder((until - from).toInt()).also { put(root, it, from, until) }.toString()
+		return StringBuilder((until - from).toInt())
+			.also {
+				put(root, it, from, until)
+			}.toString()
 	}
 
 	/** What is from [from] to [until], places counted as a string counts them. */
@@ -656,7 +661,9 @@ class Rope private constructor(
 	 * and not made wrongly. Whoever only asks where they differ asks [differs].
 	 */
 	fun differing(after: Rope): Change? =
-		differs(after)?.let { Change(it.from, it.until, after.slice(it.from, it.from + it.put)) }
+		differs(
+			after,
+		)?.let { Change(it.from, it.until, after.slice(it.from, it.from + it.put)) }
 
 	/** Whether this is the same text as [other]. */
 	override fun equals(other: Any?): Boolean =
@@ -683,8 +690,7 @@ class Rope private constructor(
 	 * something that is not the text: whoever may be given such a text asks for it [whole], or reads it a stretch
 	 * at a time ([chars], [slice]).
 	 */
-	override fun toString(): String =
-		whole() ?: throw Overlong(length)
+	override fun toString(): String = whole() ?: throw Overlong(length)
 
 	companion object {
 		private const val SAMPLED = 32L
@@ -742,7 +748,11 @@ const val ALONG: Long = 1L shl 16
  * there is none. The text is read along a stretch at a time, where it is, so that this costs what reading a
  * string along costs, however long the text and wherever in it this looks.
  */
-inline fun Rope.firstFrom(from: Long, until: Long = length, found: (Char) -> Boolean): Long? {
+inline fun Rope.firstFrom(
+	from: Long,
+	until: Long = length,
+	found: (Char) -> Boolean,
+): Long? {
 	val end = until.coerceAtMost(length)
 	var base = from.coerceAtLeast(0)
 

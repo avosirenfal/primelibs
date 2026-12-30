@@ -465,6 +465,15 @@ internal val EditorDoings = SemanticsPropertyKey<Editing>("EditorDoings")
 /** How long the caret is lit, and then not, while nothing is typed. */
 private const val BLINK_MILLIS = 530L
 
+/** A stretch of a text that leads somewhere: from [from] to [until], between characters. */
+@Immutable
+data class Link(
+	val from: Long,
+	val until: Long,
+) {
+	operator fun contains(place: Long): Boolean = place in from until until
+}
+
 /**
  * An editor showing [text], which is its caller's: what the user does is told to [onEvent], and the text shown
  * changes when another is given.
@@ -526,7 +535,7 @@ fun Editor(
 	onKey: (KeyEvent) -> Boolean = { false },
 	onFollow: ((offset: Long) -> Unit)? = null,
 	onAim: ((offset: Long?) -> Unit)? = null,
-	link: LongRange? = null,
+	link: Link? = null,
 	fit: Boolean = false,
 ) {
 	val following by rememberUpdatedState(onFollow)
@@ -568,8 +577,8 @@ fun Editor(
 						listOfNotNull(
 							link?.let {
 								Styled(
-									it.first,
-									it.last + 1,
+									it.from,
+									it.until,
 									Look(
 										color = palette.accentText,
 										underline = Underline(color = palette.accentText),

@@ -406,7 +406,11 @@ class Highlighted<S : Any> private constructor(
 	}
 
 	/** What [make] makes of each token that overlaps [from] to [until], given where its line begins. */
-	private inline fun <T> found(from: Long, until: Long, make: (Long, Token) -> T?): List<T> {
+	private inline fun <T> found(
+		from: Long,
+		until: Long,
+		make: (Long, Token) -> T?,
+	): List<T> {
 		val start = from.coerceIn(0, text.length)
 		val end = until.coerceIn(start, text.length)
 		val found = ArrayList<T>()

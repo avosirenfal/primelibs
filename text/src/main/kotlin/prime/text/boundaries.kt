@@ -208,10 +208,12 @@ fun Rope.characterAt(offset: Long): Long =
 		near(offset) { characterAt(it) }
 
 /** Where a caret at [offset] goes by a word forward ([CharSequence.wordAfter]). */
-fun Rope.wordAfter(offset: Long): Long = near(offset.coerceIn(0, length)) { wordAfter(it) }
+fun Rope.wordAfter(offset: Long): Long =
+	near(offset.coerceIn(0, length)) { wordAfter(it) }
 
 /** Where a caret at [offset] goes by a word back ([CharSequence.wordBefore]). */
-fun Rope.wordBefore(offset: Long): Long = near(offset.coerceIn(0, length)) { wordBefore(it) }
+fun Rope.wordBefore(offset: Long): Long =
+	near(offset.coerceIn(0, length)) { wordBefore(it) }
 
 /** The word, the run of spaces or the run of marks at [offset], as a double click selects it: from where to where. */
 fun Rope.wordAt(offset: Long): Pair<Long, Long> {
@@ -221,5 +223,8 @@ fun Rope.wordAt(offset: Long): Pair<Long, Long> {
 	val at = offset.coerceIn(0, length - 1)
 	val (near, from) = around(at)
 
-	return near.wordAt((at - from).toInt()).let { (begun, ended) -> from + begun to from + ended }
+	return near.wordAt((at - from).toInt()).let { (begun, ended) ->
+		from + begun to
+			from + ended
+	}
 }

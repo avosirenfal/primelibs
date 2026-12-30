@@ -22,7 +22,9 @@ class LongTest {
 	private val text: Rope =
 		generateSequence(
 			Rope.of(
-				(0 until (1 shl 15)).joinToString("") { "%06d abcdefghijklmnopqrstuvwx\n".format(it) },
+				(0 until (1 shl 15)).joinToString(
+					"",
+				) { "%06d abcdefghijklmnopqrstuvwx\n".format(it) },
 			),
 		) { it + it }.first { it.length > 1L shl 32 }
 
@@ -36,7 +38,12 @@ class LongTest {
 				// It opens with its caret at its end, which is scrolled to.
 				assertEquals(Selection(end), editing.selection)
 				assertTrue(top(end) in 0f..300f - Stage.LINE, "wrap $wrap: the end is at ${top(end)}")
-				assertEquals(text.lines - 1, shown().last().block.piece.line)
+				assertEquals(
+					text.lines - 1,
+					shown()
+						.last()
+						.block.piece.line,
+				)
 
 				doing { type("typed") }
 				assertEquals(end + 5, stage.rope.length)

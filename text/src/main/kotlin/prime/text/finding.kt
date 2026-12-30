@@ -120,6 +120,7 @@ fun Rope.foundLast(
 		// No further on than a place that begins before the edge is likely to end; one that ends there may go on,
 		// and is looked for again by itself.
 		val reach = minOf(most, edge + AHEAD)
+
 		val last =
 			found(pattern, begun, reach)
 				.takeWhile { it.from < edge }

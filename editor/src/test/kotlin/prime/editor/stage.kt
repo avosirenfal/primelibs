@@ -61,7 +61,7 @@ internal class Stage(
 	var size by mutableStateOf(size)
 
 	/** The stretch the caller says leads somewhere: none, unless a test says. */
-	var link by mutableStateOf<LongRange?>(null)
+	var link by mutableStateOf<Link?>(null)
 
 	/** Each place the editor said the pointer aimed at, and each place it said was followed. */
 	val aims = ArrayList<Long?>()

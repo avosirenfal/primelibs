@@ -99,7 +99,11 @@ fun decoded(channel: FileChannel, from: Long = 0): Decoded {
 	var line = 0L
 
 	for (stretch in stretches) {
-		line += if (stretch.broken) stretch.head else stretch.tail
+		line +=
+			if (stretch.broken)
+				stretch.head
+			else
+				stretch.tail
 		if (line > Int.MAX_VALUE)
 			throw Uncounted.Line(line)
 		if (stretch.broken)
@@ -219,7 +223,13 @@ private fun stretch(
 			feeds,
 			faithful = true,
 			head = (if (first < 0) into else first) - start,
-			tail = into - 1 - (if (last < 0) start - 1 else last),
+			tail =
+				into - 1 - (
+					if (last < 0)
+						start - 1
+					else
+						last
+				),
 		)
 	else
 		try {

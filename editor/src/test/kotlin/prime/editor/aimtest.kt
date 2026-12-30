@@ -58,7 +58,7 @@ class AimTest {
 			fun accented() = drawn().count(palette.accentText, 0 until 400, 0 until 40)
 
 			assertEquals(0, accented())
-			stage.link = 6L..9L
+			stage.link = Link(6, 10)
 			ui.waitForIdle()
 			// Its letters and the line under it.
 			assertTrue(accented() > 40, "the link is drawn in the accent")

@@ -119,7 +119,10 @@ class LongTest {
 		val cut = text.replaced(from, until, "")
 
 		assertEquals(text.length - (until - from), cut.length)
-		assertEquals(Long8.slice(990, 1000) + Long8.slice(until, until + 10), cut.slice(990, 1010))
+		assertEquals(
+			Long8.slice(990, 1000) + Long8.slice(until, until + 10),
+			cut.slice(990, 1010),
+		)
 		assertEquals(-(until - from), Change(from, until, "").grown)
 		assertEquals(cut, text.changed(requireNotNull(text.differing(cut))))
 
@@ -128,7 +131,14 @@ class LongTest {
 
 		assertEquals(until - from, back.grown)
 		assertEquals(back.from, back.until)
-		assertEquals(text, cut.replaced(back.from, back.until, text.replaced(back.from + back.put, text.length, "").replaced(0, back.from, "")))
+		assertEquals(
+			text,
+			cut.replaced(
+				back.from,
+				back.until,
+				text.replaced(back.from + back.put, text.length, "").replaced(0, back.from, ""),
+			),
+		)
 	}
 
 	@Test
@@ -146,7 +156,13 @@ class LongTest {
 	@Test
 	fun aCharacterIsLookedForAlongItEitherWay() {
 		val edge = 1L shl 32
-		val marked = text.replaced(edge + 5, edge + 6, "#").replaced(edge - 200_000, edge - 199_999, "#")
+
+		val marked =
+			text.replaced(edge + 5, edge + 6, "#").replaced(
+				edge - 200_000,
+				edge - 199_999,
+				"#",
+			)
 
 		assertEquals(edge + 5, marked.firstFrom(edge - 199_999) { it == '#' })
 		assertEquals(edge - 200_000, marked.firstFrom(edge - 300_000) { it == '#' })
@@ -154,7 +170,10 @@ class LongTest {
 		assertEquals(edge - 200_000, marked.lastBefore(edge + 5) { it == '#' })
 		assertEquals(edge + 5, marked.lastBefore(edge + 100_000) { it == '#' })
 		assertNull(marked.lastBefore(edge + 5, edge - 199_999) { it == '#' })
-		assertEquals(marked.slice(edge - 10, edge + 10), marked.part(edge - 10, edge + 10).toString())
+		assertEquals(
+			marked.slice(edge - 10, edge + 10),
+			marked.part(edge - 10, edge + 10).toString(),
+		)
 		assertEquals(edge + 10, marked.part(5, edge + 15).length)
 		assertEquals(marked, marked.part(0, edge) + marked.part(edge, marked.length))
 		assertEquals('#', marked.getOrNull(edge + 5))
@@ -183,21 +202,49 @@ class LongTest {
 		assertNull(marked.foundLast(pattern, places[0], places[0] - 3_000_000))
 		assertNull(marked.foundLast(pattern, places[2], places[2] - 3_000_000))
 		assertNull(marked.foundLast(pattern, places[2], places[2] + 1))
-		assertNull(marked.foundLast(pattern, places[2] + 5, places[2] - 1_000_000, within = true))
+		assertNull(
+			marked.foundLast(pattern, places[2] + 5, places[2] - 1_000_000, within = true),
+		)
 		assertEquals(places[2], marked.foundLast(pattern, places[2] + 6, within = true)?.from)
 		// From its start to its end, a stretch after another: each where it is, and nothing else.
 		assertEquals(places, marked.found(Regex("NEEDLE").toPattern()).map { it.from }.toList())
 		// What ends after where it is told to look to is not found, though what is after it is seen.
-		assertEquals(emptyList<Long>(), marked.found(pattern, places[1] - 10, places[1] + 5).map { it.from }.toList())
-		assertEquals(listOf(places[1]), marked.found(pattern, places[1] - 10, places[1] + 6).map { it.from }.toList())
+		assertEquals(
+			emptyList<Long>(),
+			marked
+				.found(
+					pattern,
+					places[1] - 10,
+					places[1] + 5,
+				).map {
+					it.from
+				}.toList(),
+		)
+		assertEquals(
+			listOf(
+				places[1],
+			),
+			marked
+				.found(pattern, places[1] - 10, places[1] + 6)
+				.map {
+					it.from
+				}.toList(),
+		)
 	}
 
 	@Test
 	fun selectionsAndWhatMovesThemArePlacesThere() {
 		val at = (1L shl 32) + 64
-		val selections = Selections.of(listOf(Selection(at, at + 6), Selection(at + 32, at + 38)))
 
-		assertEquals("${Long8.line(2)}".take(6) + "\n" + Long8.line(3).take(6), text.selected(selections))
+		val selections =
+			Selections.of(
+				listOf(Selection(at, at + 6), Selection(at + 32, at + 38)),
+			)
+
+		assertEquals(
+			"${Long8.line(2)}".take(6) + "\n" + Long8.line(3).take(6),
+			text.selected(selections),
+		)
 
 		assertNull(text.selected(Selections.of(Selection(5L, at))))
 
@@ -209,10 +256,16 @@ class LongTest {
 
 		assertEquals(text.length - 10, changed.length)
 		assertEquals("x abc", changed.slice(at, at + 5))
-		assertEquals(Selections.of(listOf(Selection(at + 1), Selection(at + 28))), selections.after(changes))
+		assertEquals(
+			Selections.of(listOf(Selection(at + 1), Selection(at + 28))),
+			selections.after(changes),
+		)
 		assertEquals(at + 27, changes.moved(at + 32))
 		assertEquals(text.length - 10, changes.moved(text.length))
-		assertEquals(Selection(at, text.length), Selection(at, text.length + 9).within(text.length))
+		assertEquals(
+			Selection(at, text.length),
+			Selection(at, text.length + 9).within(text.length),
+		)
 		assertEquals(Selection(5L, at - 4), Selection(5L, at).moved(Change(10, 14, "")))
 	}
 
@@ -232,7 +285,12 @@ class LongTest {
 		assertEquals(at - 1, text.characterBefore(at))
 		assertEquals(at + 3, text.characterAt(at + 3))
 		assertEquals(text.length, text.characterAfter(text.length + 5))
-		assertTrue(text.wordAt(text.length).let { (from, until) -> from <= until && until <= text.length })
+		assertTrue(
+			text.wordAt(text.length).let { (from, until) ->
+				from <= until &&
+					until <= text.length
+			},
+		)
 
 		// A character of two code units is one, wherever it is.
 		val pair = text.replaced(at, at, "\uD83D\uDE00")

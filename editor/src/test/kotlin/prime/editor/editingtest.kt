@@ -52,7 +52,11 @@ class EditingTest {
 		assertEquals(chosen, stage.controller.selection, what)
 		for (end in listOf(chosen.anchor, chosen.head)) {
 			assertTrue(end in 0..model.length, "$what: $chosen in ${model.length}")
-			assertEquals(end.toInt(), model.characterAt(end.toInt()), "$what: $end is inside a character")
+			assertEquals(
+				end.toInt(),
+				model.characterAt(end.toInt()),
+				"$what: $end is inside a character",
+			)
 		}
 
 		// What is drawn is the text shown: every piece in sight is its own stretch of it, one after another.
@@ -162,7 +166,10 @@ class EditingTest {
 							if (random.nextBoolean())
 								decorations(
 									of = stage.rope,
-									styled = listOf(Styled(place().toLong(), (place() + 5).toLong(), Look(italic = true))),
+									styled =
+										listOf(
+											Styled(place().toLong(), (place() + 5).toLong(), Look(italic = true)),
+										),
 									inlays = listOf(Inlay(place().toLong(), "hint")),
 								)
 							else

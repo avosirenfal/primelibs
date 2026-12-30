@@ -87,8 +87,14 @@ class DecoratedTest {
 				onto =
 					decorations(
 						// A straight green line under more than the note is about; the note's wavy red one is over it.
-						styled = listOf(Styled(4, text.length.toLong(), Look(underline = Underline(color = green)))),
-						notes = listOf(Note(wrong.toLong(), (wrong + 5).toLong(), "Unresolved reference: cuont", wavy)),
+						styled =
+							listOf(
+								Styled(4, text.length.toLong(), Look(underline = Underline(color = green))),
+							),
+						notes =
+							listOf(
+								Note(wrong.toLong(), (wrong + 5).toLong(), "Unresolved reference: cuont", wavy),
+							),
 					),
 			),
 		) {
@@ -127,7 +133,10 @@ class DecoratedTest {
 		val onto =
 			decorations(
 				of = rope,
-				notes = listOf(Note(wrong.toLong(), (wrong + 5).toLong(), "Unresolved reference: cuont")),
+				notes =
+					listOf(
+						Note(wrong.toLong(), (wrong + 5).toLong(), "Unresolved reference: cuont"),
+					),
 				inlays = listOf(Inlay(5, ": Int", tip = "The type worked out.")),
 			)
 
@@ -423,7 +432,11 @@ class DecoratedTest {
 			val comment = line.indexOf("//")
 
 			listOf(
-				Styled(from.toLong(), (from + 3).toLong(), Look(color = keyword, background = behind, underline = under)),
+				Styled(
+					from.toLong(),
+					(from + 3).toLong(),
+					Look(color = keyword, background = behind, underline = under),
+				),
 				Styled(
 					(from + comment).toLong(),
 					(from + line.length).toLong(),
