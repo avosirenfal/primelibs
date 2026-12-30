@@ -183,12 +183,20 @@ class Lanes<K : Any>(
 		}
 	}
 
-	private fun unanswered(key: K, now: Long = clock()): Reached.Unanswered<K>? =
-		(
-			shown.value[key] ?: silent(now)[key]?.also {
+	/**
+	 * What is waiting on [key], where it is silent as things are now: worked out from what is in flight, and not
+	 * read from [standing], which may yet say what was so a moment ago.
+	 */
+	fun silentOn(key: K): Silent? =
+		silent(clock())[key].also {
+			if ((it == null) != (shown.value[key] == null))
 				changed.release()
-			}
-		)?.let { Reached.Unanswered(key, it) }
+		}
+
+	private fun unanswered(key: K): Reached.Unanswered<K>? =
+		silentOn(key)?.let {
+			Reached.Unanswered(key, it)
+		}
 
 	/**
 	 * What [work] answers, on a thread of [on], waited for as long as it finishes or gives a beat within
@@ -196,7 +204,8 @@ class Lanes<K : Any>(
 	 */
 	@Suppress("ktlint:house:no-broad-catch")
 	suspend fun <T> ask(key: K, work: (Beat) -> T): Reached<K, T> {
-		shown.value[key]?.let { return Reached.Unanswered(key, it) }
+		// Looked for in what was last said, which costs nothing; and where it is there, made sure of.
+		shown.value[key]?.let { silentOn(key) }?.let { return Reached.Unanswered(key, it) }
 		check(!closed.get()) { "asked of lanes that are closed" }
 
 		val call = Call(key)

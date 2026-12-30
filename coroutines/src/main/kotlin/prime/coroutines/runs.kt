@@ -60,13 +60,27 @@ class Runs<K : Any> : AutoCloseable {
 			?.running
 			?.filterValues { it == key }
 			?.keys
-			?.forEach { it.stop.stop() }
+			.orEmpty()
+			.stopped()
+	}
+
+	/** Each of these stopped, whatever stopping another came to: the first of what was thrown, thrown after. */
+	private fun Iterable<Run>.stopped() {
+		mapNotNull {
+			(
+				attempted {
+					it.stop.stop()
+				} as? Attempt.Failed
+			)?.failure
+		}.firstOrNull()?.let { throw it }
 	}
 
 	/** All of it stopped, and whatever begins from now on with it. */
 	override fun close() {
-		(state.getAndSet(State.Closed) as? State.Open<K>)?.running?.keys?.forEach {
-			it.stop.stop()
-		}
+		(state.getAndSet(State.Closed) as? State.Open<K>)
+			?.running
+			?.keys
+			.orEmpty()
+			.stopped()
 	}
 }
