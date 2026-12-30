@@ -5,6 +5,7 @@ import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -125,6 +126,60 @@ class Pool(
 		}
 
 	val waiting: CoroutineDispatcher = waits.asCoroutineDispatcher()
+
+	private val lent = AtomicInteger()
+
+	/** Computing threads lent: [threads] of them, given back when this is closed. */
+	inner class Lent internal constructor(
+		val threads: Int,
+	) : AutoCloseable {
+		private val back = AtomicBoolean(false)
+
+		override fun close() {
+			if (back.compareAndSet(false, true))
+				sized(lent.addAndGet(-threads))
+		}
+	}
+
+	/**
+	 * Up to [count] of the computing threads lent to work that brings threads of its own (a fork-join pool reading
+	 * a disk): while they are, that many fewer compute here, so that the two together are still no more than
+	 * [threads]. One is always kept to compute with, and one always lent: on a machine with a single such thread
+	 * the two share it. A thread busy when it is lent finishes what it is doing first.
+	 */
+	fun lend(count: Int): Lent {
+		val most = (threads - 1).coerceAtLeast(1)
+		val taken = AtomicInteger()
+
+		// No more lent in all than there are to lend, whoever else is borrowing.
+		val now =
+			lent.updateAndGet { already ->
+				taken.set(count.coerceIn(1, (most - already).coerceAtLeast(1)))
+				already + taken.get()
+			}
+
+		sized(now)
+
+		return Lent(taken.get())
+	}
+
+	private fun sized(lent: Int) {
+		val left = (threads - lent).coerceAtLeast(1)
+
+		// Shrunk core first and grown maximum first: an executor refuses a core above its maximum.
+		synchronized(computing) {
+			if (left < computing.maximumPoolSize) {
+				computing.corePoolSize = left
+				computing.maximumPoolSize = left
+			} else {
+				computing.maximumPoolSize = left
+				computing.corePoolSize = left
+			}
+		}
+	}
+
+	/** How many threads compute now: [threads], less those lent. */
+	val computingNow: Int get() = computing.maximumPoolSize
 
 	/** How many of [waiting]'s threads have work now, and how many are waited for by work that has none. */
 	val waitingNow: Int get() = waits.activeCount

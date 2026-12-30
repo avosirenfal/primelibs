@@ -223,7 +223,7 @@ inline fun <T> withOpened(
 	}
 
 /** The `struct statx` statx(2) fills: 256 bytes, whatever the kernel. */
-internal const val STATX_SIZE = 256L
+const val STATX_SIZE = 256L
 
 /** `STATX_BASIC_STATS | STATX_BTIME | STATX_MNT_ID`: what [Stat] holds. */
 internal const val STATX_MASK = 0x7FF or 0x800 or 0x1000
@@ -246,8 +246,8 @@ fun statx(
 	return CallState.outcome("statx", result.toLong()) { statOf(scratch) }
 }
 
-/** The [Stat] a `struct statx` the kernel filled at the start of [scratch] holds. */
-internal fun statOf(scratch: MemorySegment): Stat {
+/** The [Stat] a `struct statx` the kernel filled at the start of [scratch] holds: what a ring's statx wrote. */
+fun statOf(scratch: MemorySegment): Stat {
 	val mode = scratch.get(JAVA_SHORT, 28).toInt() and 0xFFFF
 
 	return Stat(

@@ -104,4 +104,33 @@ class PoolTest {
 		}
 		assertTrue(tidied.await(5, java.util.concurrent.TimeUnit.SECONDS))
 	}
+
+	@Test
+	fun threadsLentAreNotComputedOn_SoTheTwoTogetherAreNoMoreThanThereAre() =
+		Pool(cores = 5).use { pool ->
+			assertEquals(4, pool.threads)
+
+			val scan = pool.lend(8)
+
+			// All but one, however many were asked for; and a second borrower gets the least there is.
+			assertEquals(3, scan.threads)
+			assertEquals(1, pool.computingNow)
+			assertEquals(1, pool.lend(2).also { it.close() }.threads)
+
+			val seen = ConcurrentHashMap.newKeySet<Thread>()
+
+			runBlocking {
+				(0 until 200)
+					.map {
+						launch(pool.compute) {
+							seen += Thread.currentThread()
+							Thread.sleep(1)
+						}
+					}.joinAll()
+			}
+			assertEquals(1, seen.size)
+			scan.close()
+			scan.close()
+			assertEquals(4, pool.computingNow)
+		}
 }
