@@ -180,6 +180,8 @@ class LongTest {
 		assertNull(marked.foundLast(pattern, places[0], places[0] - 3_000_000))
 		assertNull(marked.foundLast(pattern, places[2], places[2] - 3_000_000))
 		assertNull(marked.foundLast(pattern, places[2], places[2] + 1))
+		assertNull(marked.foundLast(pattern, places[2] + 5, places[2] - 1_000_000, within = true))
+		assertEquals(places[2], marked.foundLast(pattern, places[2] + 6, within = true)?.from)
 		// From its start to its end, a stretch after another: each where it is, and nothing else.
 		assertEquals(places, marked.found(Regex("NEEDLE").toPattern()).map { it.from }.toList())
 		// What ends after where it is told to look to is not found, though what is after it is seen.

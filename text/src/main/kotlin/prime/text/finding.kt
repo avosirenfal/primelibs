@@ -100,26 +100,33 @@ fun Rope.found(pattern: Pattern, from: Long = 0, until: Long = length): Sequence
 
 /**
  * The last place [pattern] finds something that begins before [until] and at or after [from], and is not nothing:
- * null, where there is none. Looked for back from [until] a stretch at a time, each longer than the last, so that
- * it costs what the way back to it is long, and not what the text before it is.
+ * null, where there is none. Where [within], it ends by [until] too, as what [found] finds up to there does.
+ * Looked for back from [until] a stretch at a time, each longer than the last, so that it costs what the way back
+ * to it is long, and not what the text before it is.
  */
-fun Rope.foundLast(pattern: Pattern, until: Long = length, from: Long = 0): Found? {
+fun Rope.foundLast(
+	pattern: Pattern,
+	until: Long = length,
+	from: Long = 0,
+	within: Boolean = false,
+): Found? {
 	val start = from.coerceIn(0, length)
 	var edge = until.coerceIn(start, length)
+	val most = if (within) edge else length
 	var back = BACK
 
 	while (true) {
 		val begun = maxOf(start, edge - back)
 		// No further on than a place that begins before the edge is likely to end; one that ends there may go on,
 		// and is looked for again by itself.
-		val reach = minOf(length, edge + AHEAD)
+		val reach = minOf(most, edge + AHEAD)
 		val last =
 			found(pattern, begun, reach)
 				.takeWhile { it.from < edge }
 				.lastOrNull { !it.isEmpty }
 				?.let { found ->
-					if (found.until == reach && reach < length)
-						found(pattern, found.from).first()
+					if (found.until == reach && reach < most)
+						found(pattern, found.from, most).firstOrNull() ?: found
 					else
 						found
 				}
