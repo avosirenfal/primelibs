@@ -29,9 +29,8 @@ class Helped(
  * in no order, less those it makes nothing of and those gone between being listed and being asked about.
  *
  * It is asked as a directory is asked quickest. Each entry is named to the kernel by its name alone under [dir],
- * which finds it in one step however deep the directory. The entries of a bufferful are asked about in the order
- * of their inodes, which on a disk are laid out by number, so that one not in memory is read from beside the
- * last. And with [helped], a bufferful large enough to be worth it is asked about by several threads at once.
+ * which finds it in one step however deep the directory. And with [helped], a bufferful large enough to be worth
+ * it is asked about by several threads at once.
  *
  * [each] is called from those threads, any of them at once, each with a [scratch] of its own for a further call
  * (what a link leads to). [beat] is called, from any of them, every so many entries: a sign that it goes on.
@@ -41,16 +40,6 @@ fun <T : Any> entries(
 	flags: AtFlags,
 	helped: Helped? = null,
 	beat: () -> Unit = {},
-	each: (name: MemorySegment, own: Stat, scratch: MemorySegment) -> T?,
-): Sys<List<T>> = entries(dir, flags, helped, beat, sorted = true, each)
-
-/** As [entries]; not [sorted], they are asked about in the order they are listed, which is there to be measured. */
-internal fun <T : Any> entries(
-	dir: Fd,
-	flags: AtFlags,
-	helped: Helped?,
-	beat: () -> Unit,
-	sorted: Boolean,
 	each: (name: MemorySegment, own: Stat, scratch: MemorySegment) -> T?,
 ): Sys<List<T>> =
 	// Shared, since those that help read the names where they are.
@@ -70,7 +59,7 @@ internal fun <T : Any> entries(
 				break
 			beat()
 
-			val listed = listed(buffer, length, sorted)
+			val listed = listed(buffer, length)
 			val made = arrayOfNulls<Any?>(listed.size)
 			val next = AtomicInteger()
 
@@ -158,12 +147,8 @@ private class Helping {
 	}
 }
 
-/**
- * The entries of [buffer]'s first [length] bytes, each as one number: its inode's low bits, then where its name
- * starts and how long it is. [sorted], they are in the order of those inodes. An inode number too large for its
- * bits is ordered by what is left of it, which costs a seek and nothing else.
- */
-private fun listed(buffer: DirentBuffer, length: Int, sorted: Boolean): LongArray {
+/** The entries of [buffer]'s first [length] bytes, each as one number: where its name starts, and how long it is. */
+private fun listed(buffer: DirentBuffer, length: Int): LongArray {
 	var count = 0
 
 	buffer.forEach(length) { _, _, _, _ -> count++ }
@@ -171,28 +156,21 @@ private fun listed(buffer: DirentBuffer, length: Int, sorted: Boolean): LongArra
 	val listed = LongArray(count)
 	var at = 0
 
-	buffer.forEach(length) { ino, _, name, nameLength ->
-		listed[at++] =
-			(ino shl (NAME_BITS + LENGTH_BITS)) or (name shl LENGTH_BITS) or nameLength.toLong()
+	buffer.forEach(length) { _, _, name, nameLength ->
+		listed[at++] = (name shl LENGTH_BITS) or nameLength.toLong()
 	}
-	if (sorted)
-		listed.sort()
 
 	return listed
 }
 
-private fun nameOf(listed: Long): Long =
-	(listed ushr LENGTH_BITS) and ((1L shl NAME_BITS) - 1)
+private fun nameOf(listed: Long): Long = listed ushr LENGTH_BITS
 
 private fun lengthOf(listed: Long): Int = (listed and ((1L shl LENGTH_BITS) - 1)).toInt()
 
 /** A name is 255 bytes at the most. */
 private const val LENGTH_BITS = 8
 
-/** Where a name starts in a buffer of [LISTED_BYTES]. */
-private const val NAME_BITS = 16
-
-private const val LISTED_BYTES = 1 shl NAME_BITS
+private const val LISTED_BYTES = 64 * 1024
 
 /** How many entries a thread takes at a time: few enough that the threads end together, many enough to be cheap. */
 private const val TAKEN_AT_ONCE = 64

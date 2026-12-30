@@ -31,15 +31,15 @@ class EntriesTest {
 		}
 	}
 
-	private fun named(dir: Fd, helped: Helped?, sorted: Boolean = true): List<String> =
+	private fun named(dir: Fd, helped: Helped?): List<String> =
 		(
-			entries(dir, AtFlags.SYMLINK_NO_FOLLOW, helped, {}, sorted) { name, own, _ ->
+			entries(dir, AtFlags.SYMLINK_NO_FOLLOW, helped) { name, own, _ ->
 				"${name.getString(0)} ${own.kind} ${own.size}"
 			} as Sys.Ok
 		).value.sorted()
 
 	@Test
-	fun everyEntryIsAskedAboutOnce_HoweverManyThreadsAsk_AndInWhateverOrder() {
+	fun everyEntryIsAskedAboutOnce_HoweverManyThreadsAsk() {
 		assumeTrue(Os.current == Os.Linux)
 		repeat(7000) { n ->
 			if (n % 7 == 0)
@@ -68,7 +68,6 @@ class EntriesTest {
 
 		try {
 			opened(work) { assertEquals(expected, named(it, null)) }
-			opened(work) { assertEquals(expected, named(it, null, sorted = false)) }
 			opened(work) { assertEquals(expected, named(it, Helped(pool, 4))) }
 			// Help that never comes: all of it is asked about by the thread that asked.
 			opened(work) { assertEquals(expected, named(it, Helped({ }, 4))) }
@@ -99,29 +98,22 @@ class EntriesTest {
 		val drop = Path.of("/proc/sys/vm/drop_caches")
 		val pool = Executors.newFixedThreadPool(32)
 
-		fun once(helped: Helped?, sorted: Boolean): Long =
+		fun once(helped: Helped?): Long =
 			opened(work) { dir ->
 				measureNanoTime {
 					assertEquals(
 						100_000,
 						(
-							entries(dir, AtFlags.SYMLINK_NO_FOLLOW, helped, {
-							}, sorted) { _, own, _ -> own } as Sys.Ok
+							entries(dir, AtFlags.SYMLINK_NO_FOLLOW, helped) { _, own, _ -> own } as Sys.Ok
 						).value.size,
 					)
 				}
 			}
 
 		val ways =
-			listOf(
-				"listed order, 1 thread" to { once(null, false) },
-				"inode order, 1 thread" to { once(null, true) },
-				"inode order, 2 threads" to { once(Helped(pool, 2), true) },
-				"inode order, 4 threads" to { once(Helped(pool, 4), true) },
-				"inode order, 8 threads" to { once(Helped(pool, 8), true) },
-				"inode order, 16 threads" to { once(Helped(pool, 16), true) },
-				"listed order, 8 threads" to { once(Helped(pool, 8), false) },
-			)
+			listOf(1, 2, 4, 8, 16).map { width ->
+				"$width at once" to { once(Helped(pool, width).takeIf { width > 1 }) }
+			}
 
 		try {
 			ways.forEach { (_, way) -> repeat(3) { way() } }
