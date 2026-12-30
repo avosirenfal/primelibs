@@ -52,7 +52,7 @@ class ChangesTest {
 			val after = text.changed(change)
 
 			assertEquals(text.substring(0, from) + put + text.substring(until), after)
-			assertEquals(after.length - text.length, change.grown)
+			assertEquals((after.length - text.length).toLong(), change.grown)
 			assertTrue(after.isChanged(text, change))
 			if (after != text)
 				assertFalse(text.isChanged(text, change), "$text is not itself changed by $change")
@@ -88,7 +88,7 @@ class ChangesTest {
 			requireNotNull(change)
 			assertEquals(after, before.changed(change), "$before to $after by $change")
 
-			val taken = before.substring(change.from, change.until)
+			val taken = before.substring(change.from.toInt(), change.until.toInt())
 
 			// Neither what is taken out nor what is put in is cut through a character of two code units.
 			assertFalse(halved(taken) || halved(change.text), "$before to $after by $change")

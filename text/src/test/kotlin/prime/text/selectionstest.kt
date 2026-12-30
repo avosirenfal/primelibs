@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 /** Several ranges selected at once, and what is done to all of them together. */
 class SelectionsTest {
 	private fun ranges(selections: Selections): List<Pair<Int, Int>> =
-		selections.ranges.map { it.anchor to it.head }
+		selections.ranges.map { it.anchor.toInt() to it.head.toInt() }
 
 	@Test
 	fun rangesAreKeptInTheTextsOrder_AndThePrimaryIsTheOneItWas() {
@@ -168,7 +168,7 @@ class SelectionsTest {
 			val plain = changes.foldRight(text) { change, made -> made.changed(change) }
 
 			assertEquals(plain, Rope.of(text).changed(changes).toString())
-			for (offset in 0..text.length)
+			for (offset in 0L..text.length)
 				assertEquals(
 					changes.foldRight(offset) { change, at -> change.moved(at) },
 					changes.moved(offset),
@@ -232,7 +232,7 @@ class SelectionsTest {
 		for (at in listOf(65_530, 65_535, 65_536, 131_070)) {
 			val placed = Rope.of("x".repeat(at) + "needle" + "x".repeat(10))
 
-			assertEquals(at, placed.find("needle"))
+			assertEquals(at.toLong(), placed.find("needle"))
 		}
 	}
 }

@@ -27,10 +27,21 @@ class Decoded(
 	val faithful: Boolean,
 )
 
-/** What the text is too long for: a rope counts its places in an `Int`. */
-class TooLong(
-	val length: Long,
-) : Exception("a text of $length code units is longer than a text can be")
+/**
+ * What a text cannot be kept with: more lines than an `Int` counts, or a line longer than one does ([Rope] says
+ * why those are). However long the text is as a whole is no matter.
+ */
+sealed class Uncounted(
+	message: String,
+) : Exception(message) {
+	class Lines(
+		val lines: Long,
+	) : Uncounted("a text of $lines lines has more than are counted")
+
+	class Line(
+		val length: Long,
+	) : Uncounted("a line of $length code units is longer than a line can be")
+}
 
 /** How much of a file is read by one thread at a time, in bytes. */
 private const val STRETCH = 1 shl 20
@@ -47,14 +58,19 @@ private class Stretch(
 	val returns: Int,
 	val feeds: Int,
 	val faithful: Boolean,
-)
+	/** How long what is before its first line's end is, and what is after its last: all of it, where it has none. */
+	val head: Int,
+	val tail: Int,
+) {
+	val broken: Boolean get() = returns + feeds > 0
+}
 
 /** Whether [byte] goes on with a character begun before it. */
 private fun continues(byte: Byte): Boolean = byte.toInt() and 0xC0 == 0x80
 
 /**
  * What is in [channel] from [from] to its end, which is text in UTF-8, as a rope. Read on as many threads as the
- * machine has to give, on a thread that may wait; what goes wrong reading is thrown, as is [TooLong].
+ * machine has to give, on a thread that may wait; what goes wrong reading is thrown, as is [Uncounted].
  */
 fun decoded(channel: FileChannel, from: Long = 0): Decoded {
 	val size = channel.size()
@@ -74,10 +90,21 @@ fun decoded(channel: FileChannel, from: Long = 0): Decoded {
 				}
 			}.toList()
 
-	val length = stretches.sumOf { it.text.length.toLong() }
+	val lines = stretches.sumOf { it.returns.toLong() + it.feeds } + 1
 
-	if (length > Int.MAX_VALUE)
-		throw TooLong(length)
+	if (lines > Int.MAX_VALUE)
+		throw Uncounted.Lines(lines)
+
+	// How long the line each stretch goes on with has come to.
+	var line = 0L
+
+	for (stretch in stretches) {
+		line += if (stretch.broken) stretch.head else stretch.tail
+		if (line > Int.MAX_VALUE)
+			throw Uncounted.Line(line)
+		if (stretch.broken)
+			line = stretch.tail.toLong()
+	}
 
 	return Decoded(
 		// Each stretch is a tree already, raised by the thread that read it: joined, they are the text.
@@ -141,6 +168,9 @@ private fun stretch(
 	var plain = true
 	var into = start
 	var index = start
+	// Where its first line's end and its last were put: nowhere, where it has none.
+	var first = -1
+	var last = -1
 
 	while (index < end) {
 		val byte = buffer[index]
@@ -148,12 +178,18 @@ private fun stretch(
 		when {
 			byte == RETURN -> {
 				returns++
+				if (first < 0)
+					first = into
+				last = into
 				buffer[into++] = FEED
 				if (index + 1 < end && buffer[index + 1] == FEED)
 					index++
 			}
 			byte == FEED -> {
 				feeds++
+				if (first < 0)
+					first = into
+				last = into
 				buffer[into++] = byte
 			}
 			else -> {
@@ -165,26 +201,39 @@ private fun stretch(
 		index++
 	}
 
+	/** [text], which is what the bytes are as characters, as a stretch. */
+	fun read(text: String, faithful: Boolean): Stretch =
+		Stretch(
+			Rope.of(cut(text)),
+			returns,
+			feeds,
+			faithful,
+			head = text.indexOf('\n').let { if (it < 0) text.length else it },
+			tail = text.length - 1 - text.lastIndexOf('\n'),
+		)
+
 	return if (plain)
-		Stretch(Rope.of(cut(buffer, start, into)), returns, feeds, faithful = true)
+		Stretch(
+			Rope.of(cut(buffer, start, into)),
+			returns,
+			feeds,
+			faithful = true,
+			head = (if (first < 0) into else first) - start,
+			tail = into - 1 - (if (last < 0) start - 1 else last),
+		)
 	else
 		try {
-			val text =
+			read(
 				Charsets.UTF_8
 					.newDecoder()
 					.onMalformedInput(CodingErrorAction.REPORT)
 					.onUnmappableCharacter(CodingErrorAction.REPORT)
 					.decode(ByteBuffer.wrap(buffer, start, into - start))
-					.toString()
-
-			Stretch(Rope.of(cut(text)), returns, feeds, faithful = true)
-		} catch (malformed: CharacterCodingException) {
-			Stretch(
-				Rope.of(cut(String(buffer, start, into - start, Charsets.UTF_8))),
-				returns,
-				feeds,
-				faithful = false,
+					.toString(),
+				faithful = true,
 			)
+		} catch (malformed: CharacterCodingException) {
+			read(String(buffer, start, into - start, Charsets.UTF_8), faithful = false)
 		}
 }
 

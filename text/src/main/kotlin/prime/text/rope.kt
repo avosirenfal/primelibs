@@ -15,6 +15,10 @@ import androidx.compose.runtime.Immutable
  * Places are counted in UTF-16 code units, as a String counts its characters, and a line ends with a line feed alone
  * ([normalized]). A text of one line a hundred megabytes long is the same tree as one of a million lines: the leaves
  * are cut by length, not by line.
+ *
+ * A place in a text is a `Long`: a text is as long as there is memory to hold it, which is longer than an `Int`
+ * counts. Its lines are counted in an `Int`, and so is a place within one line: a line is a `String` to whatever
+ * reads it, lays it out or colours it, and a `String` is no longer than that.
  */
 
 /** The most code units in a leaf. */
@@ -27,7 +31,7 @@ private const val CUT = 768
 private const val FAN = 16
 
 private sealed interface Node {
-	val chars: Int
+	val chars: Long
 	val feeds: Int
 	val height: Int
 }
@@ -38,7 +42,7 @@ private class Leaf(
 ) : Node {
 	constructor(text: String) : this(text, text.count { it == '\n' })
 
-	override val chars: Int get() = text.length
+	override val chars: Long get() = text.length.toLong()
 	override val height: Int get() = 0
 }
 
@@ -77,28 +81,29 @@ private class Branch(
 	val children: List<Node>,
 ) : Node {
 	/** How many code units, and how many line feeds, there are up to the end of each child. */
-	val ends = IntArray(children.size)
+	val ends = LongArray(children.size)
 	val fed = IntArray(children.size)
 
 	override val height: Int = children[0].height + 1
 
 	init {
-		var chars = 0
+		var chars = 0L
 		var feeds = 0
 
 		for (index in children.indices) {
 			chars += children[index].chars
-			feeds += children[index].feeds
+			// More lines than an `Int` counts are no text a rope can be: said, and not counted wrongly.
+			feeds = Math.addExact(feeds, children[index].feeds)
 			ends[index] = chars
 			fed[index] = feeds
 		}
 	}
 
-	override val chars: Int get() = ends[ends.size - 1]
+	override val chars: Long get() = ends[ends.size - 1]
 	override val feeds: Int get() = fed[fed.size - 1]
 
 	/** Which child [offset] is in: the one that begins there, where it is between two, and the last at the end. */
-	fun holding(offset: Int): Int {
+	fun holding(offset: Long): Int {
 		var index = 0
 
 		while (index < children.size - 1 && offset >= ends[index])
@@ -117,7 +122,7 @@ private class Branch(
 		return index
 	}
 
-	fun begun(index: Int): Int =
+	fun begun(index: Int): Long =
 		if (index == 0)
 			0
 		else
@@ -170,9 +175,9 @@ private fun level(left: Node, right: Node): List<Node> =
 	when {
 		left is Leaf && right is Leaf ->
 			when {
-				left.chars + right.chars <= LEAF -> listOf(Leaf(left.text + right.text))
+				left.text.length + right.text.length <= LEAF -> listOf(Leaf(left.text + right.text))
 				// A sliver beside a full leaf: the two cut again in the middle.
-				minOf(left.chars, right.chars) < LEAF / 4 ->
+				minOf(left.text.length, right.text.length) < LEAF / 4 ->
 					(left.text + right.text).let {
 						listOf(Leaf(it.substring(0, it.length / 2)), Leaf(it.substring(it.length / 2)))
 					}
@@ -200,11 +205,13 @@ private fun joined(left: Node?, right: Node?): Node? =
 	}
 
 /** What of [node] is before [at], and what is from it on. */
-private fun split(node: Node, at: Int): Pair<Node?, Node?> =
+private fun split(node: Node, at: Long): Pair<Node?, Node?> =
 	when {
 		at <= 0 -> null to node
 		at >= node.chars -> node to null
-		node is Leaf -> Leaf(node.text.substring(0, at)) to Leaf(node.text.substring(at))
+		// Within the leaf, which the two lines above say: a place in a string.
+		node is Leaf ->
+			at.toInt().let { Leaf(node.text.substring(0, it)) to Leaf(node.text.substring(it)) }
 		node is Branch -> {
 			val index = node.holding(at)
 			val (before, after) = split(node.children[index], at - node.begun(index))
@@ -268,13 +275,13 @@ private class Walk(
  * Whatever the two share, a leaf or a whole branch of leaves, is stepped past and not read, so two texts made from
  * one another are compared in the time it takes to find where they part, however long they are.
  */
-private fun shared(left: Node, right: Node, backward: Boolean): Int {
+private fun shared(left: Node, right: Node, backward: Boolean): Long {
 	val lefts = Walk(left, backward)
 	val rights = Walk(right, backward)
 	// How much of each side's next node, a leaf, is read already.
 	var into = 0
 	var along = 0
-	var alike = 0
+	var alike = 0L
 
 	while (true) {
 		val one = lefts.node ?: return alike
@@ -293,15 +300,17 @@ private fun shared(left: Node, right: Node, backward: Boolean): Int {
 				lefts.into(one)
 			other is Branch -> rights.into(other)
 			one is Leaf && other is Leaf -> {
-				val run = minOf(one.chars - into, other.chars - along)
+				val ones = one.text
+				val others = other.text
+				val run = minOf(ones.length - into, others.length - along)
 
 				for (step in 0 until run) {
 					val differs =
 						if (backward)
-							one.text[one.chars - 1 - into - step] !=
-								other.text[other.chars - 1 - along - step]
+							ones[ones.length - 1 - into - step] !=
+								others[others.length - 1 - along - step]
 						else
-							one.text[into + step] != other.text[along + step]
+							ones[into + step] != others[along + step]
 
 					if (differs)
 						return alike + step
@@ -309,11 +318,11 @@ private fun shared(left: Node, right: Node, backward: Boolean): Int {
 				alike += run
 				into += run
 				along += run
-				if (into == one.chars) {
+				if (into == ones.length) {
 					into = 0
 					lefts.past()
 				}
-				if (along == other.chars) {
+				if (along == others.length) {
 					along = 0
 					rights.past()
 				}
@@ -323,17 +332,75 @@ private fun shared(left: Node, right: Node, backward: Boolean): Int {
 	}
 }
 
+/** A leaf of a rope and where in the rope it begins. */
+internal class Held(
+	val text: String,
+	val begins: Long,
+)
+
+/**
+ * What of [rope] is from [from], [length] code units of it, as a `CharSequence`: read where it is and not copied,
+ * for what reads a text through one (a pattern sought, a word's edges). The leaf last read is kept, so that reading
+ * along it costs a walk down the tree once a leaf and not once a character; whichever thread reads it keeps its own
+ * or another's, which is the same leaf either way.
+ */
+private class Window(
+	private val rope: Rope,
+	private val from: Long,
+	override val length: Int,
+) : CharSequence {
+	private var held: Held? = null
+
+	override fun get(index: Int): Char {
+		if (index !in 0 until length)
+			throw IndexOutOfBoundsException("$index of $length")
+
+		val at = from + index
+		val leaf = held?.takeIf { at >= it.begins && at - it.begins < it.text.length } ?: rope.holding(at).also { held = it }
+
+		return leaf.text[(at - leaf.begins).toInt()]
+	}
+
+	override fun subSequence(startIndex: Int, endIndex: Int): CharSequence {
+		if (startIndex !in 0..endIndex || endIndex > length)
+			throw IndexOutOfBoundsException("$startIndex..$endIndex of $length")
+
+		return Window(rope, from + startIndex, endIndex - startIndex)
+	}
+
+	override fun toString(): String = rope.slice(from, from + length)
+}
+
 @Immutable
 class Rope private constructor(
 	private val root: Node,
-) : CharSequence {
+) {
 	/** How many UTF-16 code units long it is. */
-	override val length: Int get() = root.chars
+	val length: Long get() = root.chars
 
 	/** How many lines it has: one more than it has line feeds, so a text that ends with one ends with an empty line. */
 	val lines: Int get() = root.feeds + 1
 
-	override fun get(index: Int): Char {
+	fun isEmpty(): Boolean = root.chars == 0L
+
+	fun isNotEmpty(): Boolean = root.chars != 0L
+
+	/** The leaf [offset] is in, which is within the text. */
+	internal fun holding(offset: Long): Held {
+		var node = root
+		var within = offset
+
+		while (node is Branch) {
+			val child = node.holding(within)
+
+			within -= node.begun(child)
+			node = node.children[child]
+		}
+
+		return Held((node as Leaf).text, offset - within)
+	}
+
+	operator fun get(index: Long): Char {
 		if (index !in 0 until length)
 			throw IndexOutOfBoundsException("$index of $length")
 
@@ -347,22 +414,44 @@ class Rope private constructor(
 			node = node.children[child]
 		}
 
-		return (node as Leaf).text[offset]
+		// Within the leaf the walk came down to.
+		return (node as Leaf).text[offset.toInt()]
 	}
 
-	override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
-		slice(startIndex, endIndex)
+	/** The character at [index], counted as a string counts: for a place found in one. */
+	operator fun get(index: Int): Char = get(index.toLong())
 
-	/** What is from [from] to [until], as a string. */
-	fun slice(from: Int, until: Int): String {
+	/**
+	 * What is from [from] to [until], read where it is: for whatever reads a text as a `CharSequence`, whose places
+	 * are counted from [from] and in an `Int`, so it is no longer than that counts. A text is sought through, or
+	 * read for its words, a stretch at a time or a line at a time, and never all at once.
+	 */
+	fun chars(from: Long = 0, until: Long = length): CharSequence {
 		require(from in 0..until && until <= length) { "$from..$until is not within $length" }
+		require(until - from <= Int.MAX_VALUE) {
+			"${until - from} code units are more than are read at once"
+		}
 
-		return StringBuilder(until - from).also { put(root, it, from, until) }.toString()
+		return Window(this, from, (until - from).toInt())
 	}
 
-	private fun put(node: Node, into: StringBuilder, from: Int, until: Int) {
+	/** What is from [from] to [until], as a string: no more than a string holds. */
+	fun slice(from: Long, until: Long): String {
+		require(from in 0..until && until <= length) { "$from..$until is not within $length" }
+		require(until - from <= Int.MAX_VALUE) {
+			"${until - from} code units are more than a string holds"
+		}
+
+		return StringBuilder((until - from).toInt()).also { put(root, it, from, until) }.toString()
+	}
+
+	/** What is from [from] to [until], places counted as a string counts them. */
+	fun slice(from: Int, until: Int): String = slice(from.toLong(), until.toLong())
+
+	private fun put(node: Node, into: StringBuilder, from: Long, until: Long) {
 		when (node) {
-			is Leaf -> into.append(node.text, from, until)
+			// Both within the leaf, as whoever came down to it made them.
+			is Leaf -> into.append(node.text, from.toInt(), until.toInt())
 			is Branch -> {
 				var index = node.holding(from)
 
@@ -378,7 +467,7 @@ class Rope private constructor(
 	}
 
 	/** Where [line] begins, the first being 0. A line past the last is the text's end. */
-	fun lineStart(line: Int): Int {
+	fun lineStart(line: Int): Long {
 		if (line <= 0)
 			return 0
 		if (line >= lines)
@@ -386,7 +475,7 @@ class Rope private constructor(
 
 		var node = root
 		var feed = line
-		var before = 0
+		var before = 0L
 
 		while (node is Branch) {
 			val child = node.feeding(feed)
@@ -405,20 +494,24 @@ class Rope private constructor(
 	}
 
 	/** Where [line] ends: before its line feed, or at the text's end. */
-	fun lineEnd(line: Int): Int =
+	fun lineEnd(line: Int): Long =
 		if (line >= lines - 1)
 			length
 		else
 			lineStart(line + 1) - 1
 
-	/** How long [line] is, without its line feed. */
-	fun lineLength(line: Int): Int = lineEnd(line) - lineStart(line)
+	/**
+	 * How long [line] is, without its line feed. A line is no longer than an `Int` counts: one that is, which a
+	 * file is not read with ([decoded]) and only joining the lines of a very long text makes, is said here and
+	 * not counted wrongly.
+	 */
+	fun lineLength(line: Int): Int = Math.toIntExact(lineEnd(line) - lineStart(line))
 
 	/** [line], without its line feed. */
 	fun line(line: Int): String = slice(lineStart(line), lineEnd(line))
 
 	/** Which line [offset] is in. An offset outside the text is its nearest end. */
-	fun lineOf(offset: Int): Int {
+	fun lineOf(offset: Long): Int {
 		var node = root
 		var within = offset.coerceIn(0, length)
 		var fed = 0
@@ -433,17 +526,21 @@ class Rope private constructor(
 
 		val text = (node as Leaf).text
 
-		return fed + (0 until within).count { text[it] == '\n' }
+		return fed + (0 until within.toInt()).count { text[it] == '\n' }
 	}
 
+	fun lineOf(offset: Int): Int = lineOf(offset.toLong())
+
 	/** Where [offset] is as lines count it. */
-	fun placeOf(offset: Int): Place =
+	fun placeOf(offset: Long): Place =
 		offset.coerceIn(0, length).let { at ->
-			lineOf(at).let { Place(it, at - lineStart(it)) }
+			lineOf(at).let { Place(it, Math.toIntExact(at - lineStart(it))) }
 		}
 
+	fun placeOf(offset: Int): Place = placeOf(offset.toLong())
+
 	/** How many code units into the text [place] is: its line's end, where the column is past it. */
-	fun offsetOf(place: Place): Int =
+	fun offsetOf(place: Place): Long =
 		when {
 			place.line < 0 -> 0
 			place.line >= lines -> length
@@ -453,19 +550,39 @@ class Rope private constructor(
 		}
 
 	/** This with what was from [from] to [until] being [text] instead. */
-	fun replaced(from: Int, until: Int, text: CharSequence): Rope {
+	fun replaced(from: Long, until: Long, text: CharSequence): Rope =
+		replaced(
+			from,
+			until,
+			if (text.isEmpty())
+				null
+			else
+				built(text),
+		)
+
+	/** This with what was from [from] to [until] being [text] instead, which is shared and not copied. */
+	fun replaced(from: Long, until: Long, text: Rope): Rope =
+		replaced(
+			from,
+			until,
+			if (text.isEmpty())
+				null
+			else
+				text.root,
+		)
+
+	/** This with what was from [from] to [until], counted as a string counts, being [text] instead. */
+	fun replaced(from: Int, until: Int, text: CharSequence): Rope =
+		replaced(from.toLong(), until.toLong(), text)
+
+	private fun replaced(from: Long, until: Long, put: Node?): Rope {
 		require(from in 0..until && until <= length) { "$from..$until is not within $length" }
 
-		if (from == until && text.isEmpty())
+		if (from == until && put == null)
 			return this
 
 		val before = split(root, from).first
 		val after = split(root, until).second
-		val put =
-			if (text.isEmpty())
-				null
-			else
-				(text as? Rope)?.root ?: built(text)
 
 		return Rope(settled(joined(joined(before, put), after)))
 	}
@@ -476,9 +593,13 @@ class Rope private constructor(
 	/** This with [text] after it. */
 	operator fun plus(text: CharSequence): Rope = replaced(length, length, text)
 
+	/** This with [text] after it, which is shared and not copied. */
+	operator fun plus(text: Rope): Rope = replaced(length, length, text)
+
 	/**
 	 * The least change that makes this into [after]: what is between the longest beginning and the longest end the
-	 * two share, neither edge of it inside a character of two code units. Null where they are the same text.
+	 * two share, neither edge of it inside a character of two code units. Null where they are the same text. What
+	 * it puts in is a string, so two texts that differ by more than a string holds have no such change.
 	 */
 	fun differing(after: Rope): Change? {
 		if (root === after.root)
@@ -511,19 +632,24 @@ class Rope private constructor(
 	/** Of its length, and of where it begins and ends: two texts that differ in the middle alone share it. */
 	override fun hashCode(): Int =
 		(slice(0, minOf(length, SAMPLED)) + slice(maxOf(length - SAMPLED, 0), length))
-			.hashCode() * 31 + length
+			.hashCode() * 31 + length.hashCode()
 
-	override fun toString(): String = slice(0, length)
+	/** The whole text, where a string holds it; how long it is, where none does. */
+	override fun toString(): String =
+		if (length <= Int.MAX_VALUE)
+			slice(0, length)
+		else
+			"a text of $length code units"
 
 	companion object {
-		private const val SAMPLED = 32
+		private const val SAMPLED = 32L
 
 		/** No text. */
 		val EMPTY = Rope(Leaf(""))
 
-		/** [text] as a rope: itself, where it is one. */
+		/** [text] as a rope. */
 		fun of(text: CharSequence): Rope =
-			text as? Rope ?: if (text.isEmpty())
+			if (text.isEmpty())
 				EMPTY
 			else
 				Rope(built(text))

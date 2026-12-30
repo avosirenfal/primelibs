@@ -36,7 +36,7 @@ class BoundariesTest {
 	@Test
 	fun aCharactersEdgeCostsTheSameInALongLine() {
 		val text = Rope.of("ab$family".repeat(200_000))
-		val at = (2 + family.length) * 100_000
+		val at = (2 + family.length) * 100_000L
 
 		assertEquals(at + 1, text.characterAfter(at))
 		assertEquals(at + 2 + family.length, text.characterAfter(at + 2))

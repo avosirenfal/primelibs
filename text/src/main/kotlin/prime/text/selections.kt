@@ -71,7 +71,7 @@ class Selections private constructor(
 	fun primary(range: Selection): Selections = of(ranges.replacingAt(main, range), main)
 
 	/** These within a text [length] long: no end of any range further than the text's. */
-	fun within(length: Int): Selections =
+	fun within(length: Long): Selections =
 		if (ranges.all { it.anchor in 0..length && it.head in 0..length })
 			this
 		else
@@ -124,7 +124,7 @@ class Selections private constructor(
 			"${changes.size} changes for ${ranges.size} ranges"
 		}
 
-		var grown = 0
+		var grown = 0L
 
 		return of(
 			changes.map { change ->
@@ -227,8 +227,8 @@ class Selections private constructor(
  * [Change.moved] moves it. They are changes to the text as it was before any of them, in its order, no two sharing
  * a character.
  */
-fun List<Change>.moved(offset: Int): Int {
-	var grown = 0
+fun List<Change>.moved(offset: Long): Long {
+	var grown = 0L
 
 	for (change in this)
 		when {
@@ -263,7 +263,7 @@ fun Rope.selected(selections: Selections): String =
  * Where [sought] next begins in this text at or after [from]; less than nothing where it does not. Read a stretch
  * at a time, so a long text is not made a string to be looked through.
  */
-fun Rope.find(sought: String, from: Int = 0): Int {
+fun Rope.find(sought: String, from: Long = 0): Long {
 	if (sought.isEmpty())
 		return from.coerceIn(0, length)
 

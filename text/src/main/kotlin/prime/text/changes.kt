@@ -5,22 +5,26 @@ import androidx.compose.runtime.Immutable
 /*
  * What changes a text, and where things are in one, as plain functions of strings: nothing here knows of any editor.
  * Every place is counted in UTF-16 code units from the text's start, as a Kotlin String counts its characters, and a
- * line ends with a line feed alone.
+ * line ends with a line feed alone. A place in a text is a `Long` ([Rope] says why); a place in a string, which is
+ * what the functions of strings here take and give, is the `Int` a string counts in.
  */
 
 /** A change to a text: what was from [from] to [until] is [text] instead. */
 @Immutable
 data class Change(
-	val from: Int,
-	val until: Int,
+	val from: Long,
+	val until: Long,
 	val text: String,
 ) {
+	/** A change whose places were counted in a string, as an `Int` counts. */
+	constructor(from: Int, until: Int, text: String) : this(from.toLong(), until.toLong(), text)
+
 	init {
 		require(from in 0..until) { "$from..$until is no stretch of a text" }
 	}
 
 	/** How much longer the text is after the change: less than nothing, where it is shorter. */
-	val grown: Int get() = text.length - (until - from)
+	val grown: Long get() = text.length - (until - from)
 
 	/** Whether the change changes nothing. */
 	val isNothing: Boolean get() = from == until && text.isEmpty()
@@ -31,7 +35,7 @@ data class Change(
 	 * taken out, or at its end. So a caret at the end of what is replaced comes after what replaced it, as it does
 	 * for what it typed itself.
 	 */
-	fun moved(offset: Int): Int =
+	fun moved(offset: Long): Long =
 		when {
 			offset < from -> offset
 			offset >= until -> offset + grown
@@ -46,14 +50,18 @@ fun String.changed(change: Change): String {
 		"${change.from}..${change.until} is not within a text of $length"
 	}
 
+	// Both within this string, as was just asked.
+	val from = change.from.toInt()
+	val until = change.until.toInt()
+
 	return when {
 		change.isNothing -> this
-		change.from == 0 && change.until == length -> change.text
+		from == 0 && until == length -> change.text
 		else ->
-			StringBuilder(length + change.grown)
-				.append(this, 0, change.from)
+			StringBuilder(length - (until - from) + change.text.length)
+				.append(this, 0, from)
 				.append(change.text)
-				.append(this, change.until, length)
+				.append(this, until, length)
 				.toString()
 	}
 }
@@ -92,22 +100,27 @@ fun diff(before: String, after: String): Change? {
 	if (end > 0 && before[before.length - end].isLowSurrogate())
 		end--
 
-	return Change(start, before.length - end, after.substring(start, after.length - end))
+	return Change(
+		start.toLong(),
+		(before.length - end).toLong(),
+		after.substring(start, after.length - end),
+	)
 }
 
 /** Whether this text is what [before] is after [change], found without making that text. */
 fun String.isChanged(before: String, change: Change): Boolean {
 	val put = change.text
 
-	return length == before.length + change.grown &&
-		regionMatches(0, before, 0, change.from) &&
-		regionMatches(change.from, put, 0, put.length) &&
-		regionMatches(
-			change.from + put.length,
-			before,
-			change.until,
-			before.length - change.until,
-		)
+	if (change.until > before.length || length.toLong() != before.length + change.grown)
+		return false
+
+	// Both within [before], as was just asked.
+	val from = change.from.toInt()
+	val until = change.until.toInt()
+
+	return regionMatches(0, before, 0, from) &&
+		regionMatches(from, put, 0, put.length) &&
+		regionMatches(from + put.length, before, until, before.length - until)
 }
 
 /** A place in a text as lines count it: the line, the first being 0, and how many code units into it. */
@@ -209,18 +222,21 @@ fun normalized(text: String): String {
 /** Where the cursor is ([head]), and where what is selected began ([anchor]): the same place when nothing is. */
 @Immutable
 data class Selection(
-	val anchor: Int,
-	val head: Int = anchor,
+	val anchor: Long,
+	val head: Long = anchor,
 ) {
+	/** A selection whose places were counted in a string, as an `Int` counts. */
+	constructor(anchor: Int, head: Int = anchor) : this(anchor.toLong(), head.toLong())
+
 	/** Where what is selected begins and ends in the text, whichever way it was selected. */
-	val from: Int get() = minOf(anchor, head)
-	val until: Int get() = maxOf(anchor, head)
+	val from: Long get() = minOf(anchor, head)
+	val until: Long get() = maxOf(anchor, head)
 
 	/** Whether nothing is selected: there is only a caret. */
 	val isEmpty: Boolean get() = anchor == head
 
 	/** This within a text [length] long: each end no further than the text's. */
-	fun within(length: Int): Selection =
+	fun within(length: Long): Selection =
 		if (anchor in 0..length && head in 0..length)
 			this
 		else

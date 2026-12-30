@@ -164,3 +164,62 @@ fun CharSequence.wordAt(offset: Int): Pair<Int, Int> {
 
 	return from to until
 }
+
+/*
+ * The same of a rope, whose places are a `Long`: each is found in the line the place is in, with the line feeds either
+ * side of it, read where it is. A word is within a line, and a character within a little of the text around it.
+ */
+
+/** How far either side of a place in a line is read for a word's edge: a line longer is a word cut there. */
+private const val FAR = 1L shl 30
+
+/** What of this is read for the edges at [offset], which is within it, and where that begins. */
+private fun Rope.around(offset: Long): Pair<CharSequence, Long> {
+	val line = lineOf(offset)
+	val from = maxOf(lineStart(line) - 1, offset - FAR, 0)
+	val until = minOf(lineEnd(line) + 1, offset + FAR, length)
+
+	return chars(from, until) to from
+}
+
+/** [offset] as [of] finds it in the text around it. What [of] is given and gives is within that, as an `Int` counts. */
+private inline fun Rope.near(offset: Long, of: CharSequence.(Int) -> Int): Long =
+	around(offset).let { (near, from) -> from + near.of((offset - from).toInt()) }
+
+/** Where the character at or after [offset] ends: the text's end, from there. */
+fun Rope.characterAfter(offset: Long): Long =
+	if (offset >= length)
+		length
+	else
+		near(offset.coerceAtLeast(0)) { characterAfter(it) }
+
+/** Where the character before [offset] begins: the text's start, from there. */
+fun Rope.characterBefore(offset: Long): Long =
+	if (offset <= 0)
+		0
+	else
+		near(minOf(offset, length)) { characterBefore(it) }
+
+/** [offset], or where the character it is inside of begins. */
+fun Rope.characterAt(offset: Long): Long =
+	if (offset <= 0 || offset >= length)
+		offset.coerceIn(0, length)
+	else
+		near(offset) { characterAt(it) }
+
+/** Where a caret at [offset] goes by a word forward ([CharSequence.wordAfter]). */
+fun Rope.wordAfter(offset: Long): Long = near(offset.coerceIn(0, length)) { wordAfter(it) }
+
+/** Where a caret at [offset] goes by a word back ([CharSequence.wordBefore]). */
+fun Rope.wordBefore(offset: Long): Long = near(offset.coerceIn(0, length)) { wordBefore(it) }
+
+/** The word, the run of spaces or the run of marks at [offset], as a double click selects it: from where to where. */
+fun Rope.wordAt(offset: Long): Pair<Long, Long> {
+	if (isEmpty())
+		return 0L to 0L
+
+	val at = offset.coerceIn(0, length - 1)
+	val (near, from) = around(at)
+
+	return near.wordAt((at - from).toInt()).let { (begun, ended) -> from + begun to from + ended }
+}

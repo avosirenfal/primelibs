@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 class RopeTest {
 	/** Everything a rope says of itself, against what the string it should be says. */
 	private fun agrees(rope: Rope, text: String) {
-		assertEquals(text.length, rope.length)
+		assertEquals(text.length.toLong(), rope.length)
 		assertEquals(text, rope.toString())
 		assertEquals(text.count { it == '\n' } + 1, rope.lines)
 	}
@@ -58,7 +58,7 @@ class RopeTest {
 			val starts = listOf(0) + text.indices.filter { text[it] == '\n' }.map { it + 1 }
 
 			for (line in starts.indices) {
-				assertEquals(starts[line], rope.lineStart(line))
+				assertEquals(starts[line].toLong(), rope.lineStart(line))
 				assertEquals(line, rope.lineOf(starts[line]))
 				assertEquals(text.substring(starts[line]).substringBefore('\n'), rope.line(line))
 			}
@@ -68,7 +68,7 @@ class RopeTest {
 
 				assertEquals(text.substring(from, until), rope.slice(from, until))
 				assertEquals(placeOf(text, from), rope.placeOf(from))
-				assertEquals(from, rope.offsetOf(rope.placeOf(from)))
+				assertEquals(from.toLong(), rope.offsetOf(rope.placeOf(from)))
 				if (from < text.length)
 					assertEquals(text[from], rope[from])
 			}
@@ -101,8 +101,8 @@ class RopeTest {
 
 		repeat(200) {
 			val before = Rope.of(random.text(random.nextInt(0, 5_000)))
-			val from = random.nextInt(0, before.length + 1)
-			val until = random.nextInt(from, minOf(before.length, from + 50) + 1)
+			val from = random.nextLong(0, before.length + 1)
+			val until = random.nextLong(from, minOf(before.length, from + 50) + 1)
 			val after = before.replaced(from, until, random.text(random.nextInt(0, 40)))
 			val change = before.differing(after)
 
