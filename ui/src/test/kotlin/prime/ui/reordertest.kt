@@ -94,6 +94,54 @@ class ReorderTest {
 		}
 	}
 
+	@Test
+	fun aRowThatIsItselfClickedIsDraggedAllTheSame_AndAClickOfItStaysItsOwn() =
+		runComposeUiTest {
+			val letters = Letters()
+
+			setContent {
+				PrimeTheme {
+					Box(Modifier.width(300.dp)) {
+						ReorderableColumn(
+							letters.order.toPersistentList(),
+							{ it },
+							Moving.One,
+							onMove = letters::move,
+							pressed = true,
+						) { letter, grip ->
+							Box(
+								Modifier
+									.fillMaxWidth()
+									.then(grip.entry)
+									.height(40.dp)
+									.testTag("row:$letter")
+									.clickable { letters.pressed += letter },
+							)
+						}
+					}
+				}
+			}
+
+			onNodeWithTag("row:b").performMouseInput { click() }
+			waitForIdle()
+			assertEquals(listOf("b"), letters.pressed)
+			assertEquals(emptyList<Moved>(), letters.moves)
+
+			// Pressed and moved past the two under it, it is put after them, and nothing is clicked.
+			onNodeWithTag("row:b").performMouseInput {
+				moveTo(center)
+				press()
+				repeat(9) {
+					moveBy(Offset(0f, 10f))
+					advanceEventTime(16)
+				}
+				release()
+			}
+			waitForIdle()
+			assertEquals(listOf("a", "c", "d", "b", "e"), letters.order)
+			assertEquals(listOf("b"), letters.pressed)
+		}
+
 	/** Where a row is nothing but room: its middle, between its letter and its button. */
 	private val room = Offset(150f, 20f)
 

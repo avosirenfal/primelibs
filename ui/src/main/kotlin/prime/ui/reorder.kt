@@ -110,7 +110,9 @@ private data class Lifted(
  * are: the order changes only as the caller's does. In a card, [divided] sets a line between each two entries, as a
  * card's rows have, which moves with the entry under it. Where what is chosen is the caller's ([choosing]), the column
  * keeps none of its own. A column that is not the first thing in what [scroll] scrolls says how far down it its top
- * is ([above]), in pixels.
+ * is ([above]), in pixels. Where an entry is itself pressed for something ([pressed]: a row that opens what it is,
+ * which takes the press before the column sees it), a press so taken still drags the entry once it is moved, and a
+ * click of it stays the entry's own.
  */
 @Composable
 fun <T> ReorderableColumn(
@@ -124,6 +126,7 @@ fun <T> ReorderableColumn(
 	scroll: ScrollState? = null,
 	choosing: Choosing? = null,
 	above: () -> Float = { 0f },
+	pressed: Boolean = false,
 	content: @Composable (item: T, grip: Grip) -> Unit,
 ) {
 	var lifted by remember { mutableStateOf<Lifted?>(null) }
@@ -298,8 +301,9 @@ fun <T> ReorderableColumn(
 									Modifier.semantics { selected = isChosen }
 								else
 									Modifier,
-							).pointerInput(index, moving) {
+							).pointerInput(index, moving, pressed) {
 								taking(
+									taken = pressed,
 									onClick = { click -> clicked(index, click) },
 									onStart = { at ->
 										lift(index)
@@ -360,9 +364,12 @@ private class Layout(
  * made, before the entry sees it. Let go where it was pressed, it is a click, told what was held and whether it is
  * the second of a double click; moved
  * further than a touch's slop, it is a drag, told where it began and where the pointer is after each move, in the
- * entry's space, until it is let go, or cancelled. The mouse's other buttons are not this.
+ * entry's space, until it is let go, or cancelled. The mouse's other buttons are not this. Where [taken], a press
+ * something took is followed all the same, to be a drag once it moves; let go where it was pressed, it is whoever
+ * took it's click, and none of this.
  */
 private suspend fun PointerInputScope.taking(
+	taken: Boolean,
 	onClick: (Click) -> Unit,
 	onStart: (Offset) -> Unit,
 	onDrag: (Offset) -> Unit,
@@ -373,7 +380,7 @@ private suspend fun PointerInputScope.taking(
 	var before: PointerInputChange? = null
 
 	awaitEachGesture {
-		val down = awaitFirstDown()
+		val down = awaitFirstDown(requireUnconsumed = !taken)
 		val held = currentEvent.keyboardModifiers
 		val slop = viewConfiguration.touchSlop
 
