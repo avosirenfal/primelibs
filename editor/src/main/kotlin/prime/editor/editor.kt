@@ -3,6 +3,8 @@ package prime.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
@@ -558,6 +560,9 @@ fun Editor(
 	val view = editing.view
 	val keys = remember(editing) { Keys(editing) }
 	val aim = remember(view) { Aim() }
+	// Whether a bar has the pointer, which is then the bar's wherever it is dragged to.
+	val bars = remember { MutableInteractionSource() }
+	val barred by bars.collectIsPressedAsState()
 
 	// The caller's decorations, and over them the stretch that leads somewhere, as a link is written.
 	val drawn =
@@ -690,10 +695,11 @@ fun Editor(
 				if (enabled)
 					Modifier
 						.pointerHoverIcon(
-							if (link != null && aim.at?.let { it in link } == true)
-								PointerIcon.Hand
-							else
-								PointerIcon.Text,
+							when {
+								barred -> PointerIcon.Default
+								link != null && aim.at?.let { it in link } == true -> PointerIcon.Hand
+								else -> PointerIcon.Text
+							},
 						).rested(view)
 						.aimed(view, aim) { aiming }
 						.pointed(editing, { following }) { requester.requestFocus() }
@@ -772,12 +778,13 @@ fun Editor(
 				},
 		) {
 			if (tall)
-				ScrollbarBeside(view.beside, Modifier.matchParentSize())
+				ScrollbarBeside(view.beside, Modifier.matchParentSize(), presses = bars)
 			// The bar across is the text's, which the gutter is not part of.
 			if (wide)
 				ScrollbarBelow(
 					view.below,
 					Modifier.matchParentSize().padding(start = with(density) { gutter.toDp() }),
+					presses = bars,
 				)
 			view.tip?.let { (said, at) -> Tip(said.text, at) }
 		}

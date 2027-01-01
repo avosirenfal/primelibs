@@ -1,15 +1,11 @@
 package prime.ui
 
-import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.ScrollbarStyle
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,13 +14,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -221,59 +214,6 @@ private class Glide(
 
 		/** A frame, for the first step, before a frame's time has passed. */
 		const val FRAME_NANOS = 16_666_667L
-	}
-}
-
-/** The bar beside what scrolls: seen whenever there is more than fits, and darker under the pointer. */
-@Composable
-fun scrollbarStyle(): ScrollbarStyle {
-	val palette = LocalPalette.current
-
-	return ScrollbarStyle(
-		minimalHeight = 32.dp,
-		thickness = Dims.scrollbar,
-		shape = RoundedCornerShape(Dims.scrollbar / 2),
-		hoverDurationMillis = 150,
-		unhoverColor = palette.textFaint.copy(alpha = 0.45f),
-		hoverColor = palette.textMuted.copy(alpha = 0.8f),
-	)
-}
-
-/** [adapter]'s bar, at the end of the box it is drawn in, the whole of its height. */
-@Composable
-fun ScrollbarBeside(
-	adapter: ScrollbarAdapter,
-	modifier: Modifier = Modifier,
-	tag: String = "",
-) {
-	Box(modifier, contentAlignment = Alignment.CenterEnd) {
-		VerticalScrollbar(
-			adapter,
-			Modifier
-				.fillMaxHeight()
-				.padding(vertical = Space.xxs, horizontal = Space.xxs)
-				.then(
-					if (tag.isEmpty())
-						Modifier
-					else
-						Modifier.testTag(tag),
-				),
-			style = scrollbarStyle(),
-		)
-	}
-}
-
-/** [adapter]'s bar across the foot of the box it is drawn in, short of the bar beside it. */
-@Composable
-fun ScrollbarBelow(adapter: ScrollbarAdapter, modifier: Modifier = Modifier) {
-	Box(modifier, contentAlignment = Alignment.BottomStart) {
-		HorizontalScrollbar(
-			adapter,
-			Modifier
-				.fillMaxWidth()
-				.padding(start = Space.xxs, end = Dims.scrollbarRoom, bottom = Space.xxs),
-			style = scrollbarStyle(),
-		)
 	}
 }
 

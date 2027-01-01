@@ -38,9 +38,12 @@ import prime.ui.Space
  * making it the anchor, with nothing between laid out.
  *
  * The bar beside the text is therefore drawn from a guess: a place is taken to be as many rows down as there are
- * lines before it and as its characters before it would fill at so many a row. The guess never goes back as the
- * place goes forward, and it is right at both ends, which is all a bar needs; dragging the bar turns the guess
- * round, finding the place whose rows it asks for.
+ * lines before it and as its characters before it would fill at so many a row ([Depths]). The guess never goes back as
+ * the place goes forward, and it is right at both ends, which is all a bar needs. It is a guess at the text alone, and
+ * the same whatever of the text has been laid out. How far along the bar is ([View.share]) is worked out from it and
+ * from where the text is, each time it is asked; and putting the text where a bar that far along has it ([View.put]) is
+ * that the other way about, to the pixel. So there is nothing to remember of where the bar was, and nothing that could
+ * be remembered wrongly.
  *
  * Where rows are not broken, a row is a line and all of that is exact. What is guessed at then is how wide a line
  * of many pieces is: its pieces are set side by side from one of them whose place is taken from the line's length
@@ -1038,7 +1041,7 @@ internal class View(
 		val frame = frame()
 		val x = pointer.x - frame.origin
 
-		if (pointer.x < frame.gutter)
+		if (pointer.x < frame.gutter || barred(pointer))
 			return null
 
 		for (shown in frame.shown) {
@@ -1160,9 +1163,12 @@ internal class View(
 	fun scroll(by: Float): Float {
 		if (by == 0f || height <= 0f)
 			return 0f
-		// Further than is worth walking: gone to, by where the bar would be.
+		// Further than is worth walking: gone to, by how deep the text there is taken to be.
 		if (abs(by) > LEAP * height) {
-			leap(rows(top()) + by / line)
+			settle()
+			go(stretch(0.0).depth(0.0) + by, 0.0)
+			settle()
+			changed()
 
 			return by
 		}
@@ -1258,150 +1264,153 @@ internal class View(
 	val tall: Boolean get() = height > 0f && !frame().whole
 	val wide: Boolean get() = !wrap && width > 0f && frame().let { extent > room }
 
-	/** About how many characters a row holds, where rows are broken. */
-	private val held: Double
-		get() = (breadth ?: 0).toDouble().div(layouts.advance).coerceAtLeast(1.0)
+	/** How deep in the text its places are taken to be, in the room it has. */
+	private val depths: Depths
+		get() =
+			Depths(
+				rope,
+				breadth?.let { it / setting.advance.toDouble() } ?: Double.POSITIVE_INFINITY,
+			)
 
-	/** About how many rows down a place [offset] into the text, in line [line], is: see the head of this file. */
-	private fun rows(offset: Double, line: Int): Double =
-		if (wrap)
-			line + offset / held
-		else
-			line.toDouble()
-
-	private fun rows(place: Pair<Int, Double>): Double = rows(place.second, place.first)
-
-	private val all: Double get() = rows(rope.length.toDouble(), rope.lines - 1) + 1
-
-	/** The place at the top of what is seen: its line, and where in the text it is, or how far down its row. */
-	private fun top(): Pair<Int, Double> {
-		settle()
-
-		if (!wrap)
-			return anchor.line to 0.0
-
-		val block = block(anchor)
-		val share = (into / block.laid.height).coerceIn(0f, 1f)
-
-		return anchor.line to block.from + share.toDouble() * (block.until - block.from)
-	}
-
-	/** How far down the text what is seen is, from 0 at its top to 1 at its end. */
-	private fun share(): Double {
-		val frame = frame()
-		val foot = frame.shown.lastOrNull() ?: return 0.0
-		val block = foot.block
-		val sighted = ((height - insets.under - foot.top) / block.laid.height).coerceIn(0f, 1f)
-		val before =
-			(
-				rows(top()) +
-					if (wrap)
-						0f
-					else
-						(into / line).coerceIn(0f, 1f)
-			).coerceAtLeast(0.0)
-
-		val after =
-			all - 1 -
-				if (wrap)
-					rows(block.from + sighted.toDouble() * (block.until - block.from), block.piece.line)
-				else
-					block.piece.line.toDouble()
-
-		return when {
-			into <= -insets.top && anchor == Piece.First -> 0.0
-			before + after <= 0.0 -> 1.0
-			else -> (before / (before + after.coerceAtLeast(0.0))).coerceIn(0.0, 1.0)
-		}
-	}
-
-	/** The text and the room [sighted] was last counted for, and what it came to. */
-	private var counted: Triple<Rope, Float, Float>? = null
-	private var sight = 0.0
+	/** How deep in pixels all that is scrolled through is taken to be: the text, and the room above and under it. */
+	private val deep: Double get() = insets.top + depths.all * line + insets.under
 
 	/**
-	 * About how many rows what is seen holds, as rows are guessed at ([rows]): counted from what is in sight, once
-	 * for each text and room. A guessed row is not a real one (a row broken between words holds less than it could,
-	 * and a short line is a whole row), so a text a little taller than its room may be guessed to fit it: held
-	 * against the room's real rows, there would then be nowhere for the bar to scroll to but the end.
+	 * A stretch of what is scrolled down through (a piece, or the room above the text or under it): from [top] to
+	 * [bottom] down what is seen, where it is now; and how deep its two ends are taken to be. Between them, and beyond
+	 * them too where nothing is, each pixel is as much deeper as any other.
 	 */
-	private fun sighted(): Double {
-		val now = Triple(rope, width, height)
+	private class Stretch(
+		val top: Double,
+		val bottom: Double,
+		private val from: Double,
+		private val until: Double,
+	) {
+		/** How much deeper each pixel of it is. */
+		val steepness: Double get() = (until - from) / (bottom - top)
 
-		if (counted != now) {
-			val shown = frame().shown
-			val head = shown.firstOrNull()
-			val foot = shown.lastOrNull()
-			val real =
-				if (head == null || foot == null)
-					0f
-				else
-					(foot.top + foot.block.laid.height - head.top) / line
+		/** How deep what is [y] down what is seen is, which is in this stretch. */
+		fun depth(y: Double): Double = from + (y - top) * steepness
 
-			val guessed =
-				if (head == null || foot == null)
-					0.0
-				else
-					rows(foot.block.until.toDouble(), foot.block.piece.line) -
-						rows(head.block.from.toDouble(), head.block.piece.line) + 1
-
-			sight =
-				(height / line) *
-				if (real > 0f && guessed > 0.0)
-					(guessed / real).coerceIn(1 / SKEW, SKEW)
-				else
-					1.0
-			counted = now
-		}
-
-		return sight
+		/** How far into this stretch what is [depth] deep is, in pixels. */
+		fun into(depth: Double): Double = (depth - from) / steepness
 	}
 
-	/** Scrolled to where about [rows] rows are above what is seen. */
-	private fun leap(rows: Double) {
-		val most = (all - sighted()).coerceAtLeast(0.0)
+	/** [piece] as a stretch, where its top is [top] down what is seen. */
+	private fun stretch(piece: Piece, top: Double): Stretch {
+		val depths = depths
+		val next = below(piece)
 
-		when {
-			rows <= 0.0 -> {
-				anchor = Piece.First
-				into = -insets.top
-			}
-			rows >= most -> {
-				anchor = last
-				into = tall(anchor) + insets.under - height
-			}
-			else -> {
-				// The last line that begins no further down than that.
-				var low = 0
-				var high = rope.lines - 1
+		fun start(piece: Piece): Double =
+			insets.top + line * depths.of(piece.line, rope.cut(line(piece.line), piece.index))
 
-				while (low < high) {
-					val middle = (low + high + 1) ushr 1
+		return Stretch(
+			top,
+			top + tall(piece),
+			start(piece),
+			next?.let(::start) ?: (deep - insets.under),
+		)
+	}
 
-					if (rows(rope.lineStart(middle).toDouble(), middle) <= rows)
-						low = middle
-					else
-						high = middle - 1
-				}
+	/** The stretch that is [y] down what is seen, or up it from its top where less than none. */
+	private fun stretch(y: Double): Stretch {
+		var piece = anchor
+		var top = -into.toDouble()
 
-				val line = line(low)
-
-				if (wrap) {
-					val offset =
-						((rows - low) * held).toLong().coerceIn(line.from, line.until)
-					val index = rope.pieceIn(line, offset)
-					val block = block(Piece(low, index))
-					val share =
-						(offset - block.from).toFloat() / (block.until - block.from).coerceAtLeast(1)
-
-					anchor = block.piece
-					into = floor(share * block.laid.rows) * this.line
-				} else {
-					anchor = Piece(low, 0)
-					into = floor((rows - low).coerceIn(0.0, 1.0) * this.line).toFloat()
-				}
-			}
+		while (y < top) {
+			piece =
+				above(piece) ?: return Stretch(top - insets.top, top, 0.0, insets.top.toDouble())
+			top -= tall(piece)
 		}
+		while (y >= top + tall(piece)) {
+			top += tall(piece)
+			piece =
+				below(piece) ?: return Stretch(top, top + insets.under, deep - insets.under, deep)
+		}
+
+		return stretch(piece, top)
+	}
+
+	/**
+	 * How far down the text what is seen is, from 0 at its top to 1 at its end: of what is not in sight, how much is
+	 * above and how much under, by how deep each is taken to be.
+	 */
+	private fun share(): Double {
+		// Settled, so that no end of the text is scrolled past.
+		if (frame().shown.isEmpty())
+			return 0.0
+
+		val foot = height.toDouble()
+		val above = stretch(0.0).depth(0.0).coerceAtLeast(0.0)
+		val under = (deep - stretch(foot).depth(foot)).coerceAtLeast(0.0)
+
+		return if (above + under > 0.0)
+			above / (above + under)
+		else
+			0.0
+	}
+
+	/** The place [depth] deep put [down] what is seen, whether or not the text's ends allow that ([settle]). */
+	private fun go(depth: Double, down: Double) {
+		val rows = (depth - insets.top) / line
+
+		val piece =
+			line(depths.line(rows)).let {
+				Piece(
+					it.index,
+					if (wrap)
+						rope.pieceIn(it, depths.offset(it, rows))
+					else
+						0,
+				)
+			}
+
+		anchor = piece
+		into = (stretch(piece, 0.0).into(depth) - down).toFloat()
+	}
+
+	/**
+	 * Scrolled to where [share] is how far down the text what is seen is: [share] the other way about.
+	 *
+	 * That is where the depth of what is at the top and the depth of what is at the foot, taken in the shares left
+	 * after [share] and before it, come to [share] of the whole. Were every pixel as much deeper as every other, the
+	 * place that deep would be that share of the way down what is seen: it is put there, and the text is moved from
+	 * there by as much as that is out. What is sought never goes back as the text is scrolled down, and the place is
+	 * in sight where it is found, so it is less than what is seen away.
+	 */
+	private fun put(share: Double) {
+		if (height <= 0f)
+			return
+
+		val sought = share * deep
+
+		tailrec fun out(by: Double, low: Double, high: Double, tries: Int): Double {
+			val head = stretch(by)
+			val foot = stretch(by + height)
+			val over =
+				(1 - share) * head.depth(by) + share * foot.depth(by + height) - sought
+
+			if (abs(over) < NEARLY || tries == 0)
+				return by
+
+			val least = if (over > 0) low else by
+			val most = if (over > 0) by else high
+			// Right at once, where what is at the top and at the foot there is what is there now.
+			val next = by - over / ((1 - share) * head.steepness + share * foot.steepness)
+
+			return out(
+				if (next > least && next < most)
+					next
+				else
+					(least + most) / 2,
+				least,
+				most,
+				tries - 1,
+			)
+		}
+
+		go(sought, share * height)
+		into += out(0.0, -height.toDouble(), height.toDouble(), TRIES).toFloat()
 		settle()
 		changed()
 	}
@@ -1415,67 +1424,23 @@ internal class View(
 			override val contentSize: Double
 				get() =
 					if (tall)
-						maxOf(all * line + insets.top + insets.under, height + line.toDouble())
+						maxOf(deep, height + line.toDouble())
 					else
 						height.toDouble()
 
 			override val viewportSize: Double get() = height.toDouble()
-
-			// Where the bar last put the text is where the bar is told it is, until something else moves it: the bar
-			// adds each movement of a drag to where it is told it is, and a guess that came back a little further
-			// on each time would run away with the thumb.
-			override val scrollOffset: Double
-				get() {
-					frame()
-
-					return dragged?.takeIf { it.holds() }?.offset
-						?: (share() * (contentSize - viewportSize))
-				}
+			override val scrollOffset: Double get() = share() * (contentSize - viewportSize)
 
 			override suspend fun scrollTo(scrollOffset: Double) {
-				val most = contentSize - viewportSize
+				// What the wheel was still doing is over: one thing scrolls the text at a time.
+				down.scroll {
+					val most = contentSize - viewportSize
 
-				if (most > 0.0) {
-					val share = (scrollOffset / most).coerceIn(0.0, 1.0)
-
-					// A thumb dragged to an end of its track is at the end, however nearly the bar says so.
-					leap(
-						when {
-							share < NEARLY -> 0.0
-							share > 1 - NEARLY -> all
-							else -> share * (all - sighted()).coerceAtLeast(0.0)
-						},
-					)
-					frame()
-					dragged =
-						Dragged(
-							when {
-								share < NEARLY -> 0.0
-								share > 1 - NEARLY -> most
-								else -> share * most
-							},
-							most,
-							anchor,
-							into,
-						)
+					if (most > 0.0)
+						put((scrollOffset / most).coerceIn(0.0, 1.0))
 				}
 			}
 		}
-
-	/** Where the bar beside the text last put it: [offset] of [most], which left the top of what is seen where it says. */
-	private inner class Dragged(
-		val offset: Double,
-		val most: Double,
-		val anchor: Piece,
-		val into: Float,
-	) {
-		/** Whether the text is still where the bar put it, and as long and seen in as much room as it was. */
-		fun holds(): Boolean =
-			anchor == this@View.anchor && into == this@View.into &&
-				most == beside.contentSize - beside.viewportSize
-	}
-
-	private var dragged: Dragged? = null
 
 	val below: ScrollbarAdapter =
 		object : ScrollbarAdapter {
@@ -1560,11 +1525,9 @@ internal class View(
 		/** How many heights of what is seen the wheel may scroll at once by walking there. */
 		const val LEAP = 4
 
-		/** How near an end of its track, as a share of it, a thumb is at the end: less than it can be dragged by. */
-		const val NEARLY = 1e-4
-
-		/** How many times as many, or as few, guessed rows as real ones are taken to be in sight, at most. */
-		const val SKEW = 4.0
+		/** How near in depth, in pixels, the text is put to where the bar has it; and in how many tries at most. */
+		const val NEARLY = 1e-3
+		const val TRIES = 40
 
 		/** How many lines' numbers are kept laid out. */
 		const val NUMBERS = 400
